@@ -4,7 +4,7 @@ import type { Env } from "../env";
 import type { UserTokenPurpose } from "../generated/prisma/client";
 import { hashToken, newToken } from "../auth/secrets";
 import { Schools } from "../school/schools";
-import type { EmailJob } from "./jobs";
+import type { EmailJob, NotificationJob } from "./jobs";
 
 const HOUR = 3_600_000;
 const LINKS: Record<UserTokenPurpose, { path: string; ms: number }> = {
@@ -64,6 +64,15 @@ export class Mailer {
       return { to: user.email, ...TEXT[template](user.school.name, link) };
     });
     if (message) await this.deliver(message);
+  }
+
+  /** Email for now. Push to phones joins in phase 5a. */
+  async notify({ schoolId, notificationId }: NotificationJob): Promise<void> {
+    const n = await this.db.inSchool(schoolId, (tx) => tx.notification.findFirst({
+      where: { schoolId, id: notificationId, sentAt: null, user: { status: "ACTIVE" } }, include: { user: { select: { email: true } } } }));
+    if (!n) return;
+    await this.deliver({ to: n.user.email, subject: n.title, text: n.body });
+    await this.db.inSchool(schoolId, (tx) => tx.notification.updateMany({ where: { schoolId, id: n.id }, data: { sentAt: new Date() } }));
   }
 
   private async deliver(message: Message): Promise<void> {

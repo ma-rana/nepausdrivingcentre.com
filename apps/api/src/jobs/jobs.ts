@@ -11,9 +11,16 @@ export interface EmailJob {
   template: "VERIFY_EMAIL" | "RESET_PASSWORD" | "INVITE" | "ALREADY_REGISTERED";
 }
 
+export interface NotificationJob {
+  schoolId: string;
+  notificationId: string;
+}
+
 /** Created by scripts/prepare-jobs.ts with the owner's login. The app's login cannot change tables. */
 export const QUEUES = {
   email: { retryLimit: 5, retryDelay: 30, retryBackoff: true },
+  notification: { retryLimit: 5, retryDelay: 30, retryBackoff: true },
+  expiry: { retryLimit: 3, retryDelay: 300 },
   cleanup: { retryLimit: 1 },
 } as const;
 
@@ -36,5 +43,9 @@ export class Jobs implements OnModuleInit, OnModuleDestroy {
 
   async sendEmail(tx: Tx, job: EmailJob): Promise<void> {
     await this.boss.send("email", job, { db: fromPrisma(tx) });
+  }
+
+  async sendNotification(tx: Tx, job: NotificationJob): Promise<void> {
+    await this.boss.send("notification", job, { db: fromPrisma(tx) });
   }
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { ApiError, Me } from "@lms/shared";
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { z } from "zod";
 import { ACCESS } from "./cookies";
 
@@ -10,13 +10,13 @@ export type Result<T> = { ok: true; data: T } | { ok: false; status: number; cod
 const down = { ok: false, status: 503, code: "API_DOWN", message: "The service is not available. Please try again soon." } as const;
 
 /** Calls the API from the server. The browser never sees a token. */
-export async function api<S extends z.ZodType>(schema: S, path: string, body?: unknown): Promise<Result<z.output<S>>> {
+export async function api<S extends z.ZodType>(schema: S, path: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<Result<z.output<S>>> {
   const [jar, head] = await Promise.all([cookies(), headers()]);
   const token = jar.get(ACCESS)?.value;
   let res: Response;
   try {
     res = await fetch(`${process.env.API_URL}${path}`, {
-      method: body === undefined ? "GET" : "POST",
+      method,
       headers: {
         "content-type": "application/json",
         "x-web-secret": process.env.WEB_TO_API_SECRET ?? "",
@@ -41,6 +41,7 @@ export async function get<S extends z.ZodType>(schema: S, path: string): Promise
   const result = await api(schema, path);
   if (result.ok) return result.data;
   if (result.status === 401) redirect("/login");
+  if (result.status === 404) notFound();
   throw new Error(result.code); // shown by error.tsx
 }
 export const me = () => get(Me, "/me");

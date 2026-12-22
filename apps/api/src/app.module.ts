@@ -11,6 +11,10 @@ import { RateLimit } from "./core/rate-limit";
 import type { Env } from "./env";
 import { Jobs } from "./jobs/jobs";
 import { Mailer } from "./jobs/mailer";
+import { BranchesController } from "./people/branches.controller";
+import { ExpiryWarnings } from "./people/expiry";
+import { InstructorsController } from "./people/instructors.controller";
+import { StudentsController } from "./people/students.controller";
 import { SchoolController } from "./school/school.controller";
 import { Schools } from "./school/schools";
 
@@ -21,12 +25,12 @@ export class AppModule {
   static with(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [AuthController, SchoolController],
+      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController],
       providers: [
         { provide: ENV, useValue: env },
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
-        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer,
+        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, ExpiryWarnings,
       ],
     };
   }

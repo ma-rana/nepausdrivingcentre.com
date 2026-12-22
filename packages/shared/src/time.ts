@@ -33,3 +33,11 @@ export function branchTimeToUtc(date: string, time: string, timeZone: BranchTime
     .filter((utc) => wallClockAsUtc(utc, timeZone) === wall);
   return candidates.length ? new Date(Math.min(...candidates)) : null;
 }
+
+/** Today's date on the branch's clock: "2027-03-10". */
+export function branchToday(timeZone: BranchTimeZone, now: Date = new Date()): string {
+  return new Date(wallClockAsUtc(now.getTime(), timeZone)).toISOString().slice(0, 10);
+}
+
+/** Whole days from one date to another. */
+export const daysBetween = (from: string, to: string): number => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);

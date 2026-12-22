@@ -69,10 +69,10 @@ model School {
   schoolFeatures     SchoolFeature[]
   checklistItems     ChecklistItem[]
   adminSchools       AdminSchool[]
-  supportAccesss     SupportAccess[]
+  supportAccess     SupportAccess[]
   securityEvents     SecurityEvent[]
   platformInvoices   PlatformInvoice[]
-  branchs            Branch[]
+  branches            Branch[]
   learnerRules       LearnerRule[]
   settings           Setting[]
   policyDocuments    PolicyDocument[]
@@ -81,16 +81,16 @@ model School {
   users              User[]
   refreshTokens      RefreshToken[]
   students           Student[]
-  addresss           Address[]
+  addresses           Address[]
   instructors        Instructor[]
   serviceAreas       ServiceArea[]
-  instructorHourss   InstructorHours[]
+  instructorHours   InstructorHours[]
   instructorDays     InstructorDay[]
   resources          Resource[]
   timeOffs           TimeOff[]
   products           Product[]
   purchases          Purchase[]
-  creditEntrys       CreditEntry[]
+  creditEntries       CreditEntry[]
   payments           Payment[]
   refunds            Refund[]
   lateFees           LateFee[]
@@ -176,7 +176,7 @@ model PlatformAdmin {
   updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   adminSchools   AdminSchool[]
-  supportAccesss SupportAccess[]
+  supportAccess SupportAccess[]
 
   @@map("platform_admins")
 }
@@ -288,7 +288,7 @@ model Branch {
   instructors     Instructor[]
   products        Product[]
   purchases       Purchase[]
-  creditEntrys    CreditEntry[]
+  creditEntries    CreditEntry[]
   bookings        Booking[]
 
   @@unique([schoolId, id])
@@ -409,7 +409,7 @@ model User {
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  supportAccesss    SupportAccess[]
+  supportAccess    SupportAccess[]
   policyAcceptances PolicyAcceptance[]
   refreshTokens     RefreshToken[]
   student           Student?
@@ -518,9 +518,9 @@ model Student {
   createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  addresss        Address[]
+  addresses        Address[]
   purchases       Purchase[]
-  creditEntrys    CreditEntry[]
+  creditEntries    CreditEntry[]
   payments        Payment[]
   invoices        Invoice[]
   bookings        Booking[]
@@ -570,7 +570,7 @@ model Instructor {
 
   students         Student[]
   serviceAreas     ServiceArea[]
-  instructorHourss InstructorHours[]
+  instructorHours InstructorHours[]
   instructorDays   InstructorDay[]
   resources        Resource[]
   timeOffs         TimeOff[]
@@ -728,7 +728,7 @@ model Purchase {
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  creditEntrys CreditEntry[]
+  creditEntries CreditEntry[]
   payments     Payment[]
   bookings     Booking[]
 
@@ -909,7 +909,7 @@ model Booking {
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  creditEntrys       CreditEntry[]
+  creditEntries       CreditEntry[]
   lateFee            LateFee?
   bookingByMovedFrom Booking?      @relation("Booking_movedFrom")
   lessonReport       LessonReport?

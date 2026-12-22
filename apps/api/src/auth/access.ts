@@ -14,6 +14,8 @@ export interface Principal {
   role: SchoolRole;
   audience: Audience;
   familyId: string;
+  /** The school is read-only. */
+  paused: boolean;
   /** How much of the school this person may reach on THIS endpoint. Always use it in the query. */
   scope: Scope;
 }
@@ -49,6 +51,9 @@ export class AccessGuard implements CanActivate {
 
     const scope = rule.kind === "allow" ? scopeFor(session.role, rule.permission) : "OWN";
     if (scope === "NONE") throw notAllowed();
+    if (session.paused && rule.kind === "allow" && req.method !== "GET") {
+      throw new AppError(403, "SCHOOL_PAUSED", "Changes are not available right now");
+    }
     req.principal = { ...session, scope };
     return true;
   }

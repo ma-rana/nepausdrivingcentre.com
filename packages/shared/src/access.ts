@@ -7,7 +7,11 @@ export type Scope = "NONE" | "OWN" | "ASSIGNED" | "ALL";
 
 export const PERMISSIONS = {
   "students.view": { STUDENT: "OWN", INSTRUCTOR: "ASSIGNED", OWNER: "ALL" },
-  "students.approve": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" },
+  "students.manage": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" }, // add, approve, assign
+  "addresses.change": { STUDENT: "OWN", INSTRUCTOR: "NONE", OWNER: "ALL" },
+  "instructors.view": { STUDENT: "NONE", INSTRUCTOR: "OWN", OWNER: "ALL" },
+  "instructors.manage": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" }, // and their cars
+  "branches.manage": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" },
   "licence.check": { STUDENT: "NONE", INSTRUCTOR: "ASSIGNED", OWNER: "ALL" },
   "bookings.change": { STUDENT: "OWN", INSTRUCTOR: "ASSIGNED", OWNER: "ALL" }, // instructor needs a reason
   "policy.override": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" },

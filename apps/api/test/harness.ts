@@ -2,7 +2,6 @@
 import "reflect-metadata";
 import { existsSync } from "node:fs";
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import pg from "pg";
 import { Secret, TOTP } from "otpauth";
 import { hashPassword } from "../src/auth/secrets";
 import { Database } from "../src/core/database";
@@ -37,13 +36,11 @@ export async function startApi() {
   const mailer = app.get(Mailer);
   const { boss } = app.get(Jobs);
   const passwordHash = await hashPassword(PASSWORD);
-  const admin = new pg.Client({ connectionString: testDb(process.env.MIGRATE_DATABASE_URL) });
-  await admin.connect();
-  await admin.query("TRUNCATE schools, plans, platform_admins, webhook_events, rate_limits CASCADE");
-  await admin.end();
 
+  const file = Number(process.env.VITEST_POOL_ID ?? 1); // files running side by side never share a school
   let run = 0;
-  const domain = (key: string) => `${key}${run}.localhost`;
+  let schoolIds: string[] = [];
+  const domain = (key: string) => `${key}${file}-${run}.localhost`;
 
   async function call(method: string, path: string, o: { token?: string; body?: unknown; ip?: string } = {}): Promise<Reply> {
     const res = await fetch(url + path, {
@@ -52,7 +49,7 @@ export async function startApi() {
         "content-type": "application/json",
         ...(o.token ? { authorization: `Bearer ${o.token}` } : {}),
         // Each test has its own address, so tests do not use up each other's limits.
-        "x-visitor-ip": o.ip ?? `198.51.100.${run}`, "x-web-secret": env.WEB_TO_API_SECRET,
+        "x-visitor-ip": o.ip ?? `198.18.${file}.${run}`, "x-web-secret": env.WEB_TO_API_SECRET,
       },
       body: o.body === undefined ? undefined : JSON.stringify(o.body),
     });
@@ -64,12 +61,12 @@ export async function startApi() {
     /** Two new schools for each test. Emptying every table instead would take most of the run time. */
     async reset() {
       run += 1;
-      await boss.deleteAllJobs("email");
       mailer.sent.length = 0;
       const seed = (key: string) => seedSchool(db, {
-        subdomain: `${key}${run}`, name: `School ${key.toUpperCase()}`, ownDomain: domain(key), emailDomain: `${key}.example`, passwordHash,
+        subdomain: `${key}${file}-${run}`, name: `School ${key.toUpperCase()}`, ownDomain: domain(key), emailDomain: `${key}.example`, passwordHash,
       });
       const [a, b] = await Promise.all([seed("a"), seed("b")]);
+      schoolIds = [a.schoolId, b.schoolId];
       return { a, b };
     },
     login: (school: string, key: string, audience: "SCHOOL_APP" | "OWNER_PORTAL", o: { password?: string; ip?: string } = {}) =>
@@ -79,10 +76,11 @@ export async function startApi() {
       }),
     /** Runs the waiting email jobs the way the worker does, and returns the messages. */
     async mail() {
-      const jobs = await boss.fetch<EmailJob>("email", { batchSize: 20 });
-      for (const job of jobs) {
-        await mailer.handle(job.data);
-        await boss.complete("email", job.id);
+      for (const schoolId of schoolIds) {
+        for (const job of await boss.findJobs<EmailJob>("email", { data: { schoolId }, queued: true })) {
+          await mailer.handle(job.data);
+          await boss.deleteJob("email", job.id);
+        }
       }
       return mailer.sent.splice(0);
     },

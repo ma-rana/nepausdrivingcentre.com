@@ -1,0 +1,100 @@
+"use server";
+// The office's forms. Each reads a form, calls the API and shows its answer. The API checks everything.
+import { Created } from "@lms/shared";
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import type { FormState } from "./actions";
+import { api } from "./api";
+
+type F = FormData;
+const text = (f: F, name: string) => String(f.get(name) ?? "").trim();
+const texts = (f: F, ...names: string[]) => Object.fromEntries(names.map((n) => [n, text(f, n)]));
+const orNull = (f: F, name: string) => text(f, name) || null;
+/** Ids come back from the browser, so they are checked before they become part of an address. */
+const id = (value: string) => z.uuid().parse(value);
+
+async function send(method: "POST" | "PUT" | "DELETE", path: string, body: unknown = {}): Promise<FormState> {
+  const result = await api(z.object({}), path, body, method);
+  if (!result.ok) return result.status === 401 ? redirect("/login") : { error: result.message };
+  refresh();
+  return { done: true };
+}
+async function add(path: string, body: unknown, page: string): Promise<FormState> {
+  const result = await api(Created, path, body);
+  if (!result.ok) return result.status === 401 ? redirect("/login") : { error: result.message };
+  redirect(`${page}/${result.data.id}`);
+}
+
+// --- Branches ---
+const branch = (f: F) => texts(f, "name", "city", "phone", "email", "address");
+export const addBranch = async (_: FormState, f: F) => add("/branches", { ...branch(f), state: text(f, "state"), copyFrom: orNull(f, "copyFrom") }, "/branches");
+export const saveBranch = async (b: string, _: FormState, f: F) => send("PUT", `/branches/${id(b)}`, branch(f));
+export const setBranchActive = async (b: string, active: boolean) => send("POST", `/branches/${id(b)}/active`, { active });
+export const addLearnerRule = async (b: string, _: FormState, f: F) => send("POST", `/branches/${id(b)}/learner-rules`, {
+  ...texts(f, "effectiveFrom", "logBookWording"),
+  requiredHours: Number(text(f, "requiredHours")), nightHours: Number(text(f, "nightHours")), underAge: Number(text(f, "underAge")),
+});
+
+// --- Students ---
+const student = (f: F) => ({
+  ...texts(f, "name", "phone", "transmission", "emergencyName", "emergencyPhone", "guardianName", "guardianPhone", "officeNotes"),
+  under18: f.has("under18"),
+});
+export const addStudent = async (_: FormState, f: F) => add("/students", { ...student(f), ...texts(f, "email", "branchId") }, "/students");
+export const saveStudent = async (s: string, _: FormState, f: F) => send("PUT", `/students/${id(s)}`, student(f));
+export const checkLicence = async (s: string, _: FormState, f: F) => send("POST", `/students/${id(s)}/licence-check`, texts(f, "expiresOn"));
+export const setStudentStatus = async (s: string, status: string) => send("POST", `/students/${id(s)}/status`, { status });
+export const placeStudent = async (s: string, _: FormState, f: F) => {
+  // One list holds "branch" or "branch:instructor", so the two always belong together.
+  const [branchId, instructorId = null] = text(f, "place").split(":");
+  return send("PUT", `/students/${id(s)}/placement`, { branchId, instructorId });
+};
+export const addAddress = async (s: string, _: FormState, f: F) => send("POST", `/students/${id(s)}/addresses`, texts(f, "label", "street", "suburb", "postcode"));
+export const removeAddress = async (s: string, a: string) => send("DELETE", `/students/${id(s)}/addresses/${id(a)}`);
+
+// --- Instructors ---
+const instructor = (f: F) => ({
+  ...texts(f, "name", "phone", "licenceNumber", "licenceExpiresOn", "bio"),
+  languages: text(f, "languages").split(",").map((l) => l.trim()).filter(Boolean),
+  maxActiveStudents: text(f, "maxActiveStudents") ? Number(text(f, "maxActiveStudents")) : null,
+});
+/** Pairs of start and end times. An empty pair is left out. */
+const ranges = (f: F, name: string) => {
+  const ends = f.getAll(`${name}-end`).map(String);
+  return f.getAll(`${name}-start`).map((start, i) => ({ startTime: String(start), endTime: ends[i] ?? "" })).filter((r) => r.startTime || r.endTime);
+};
+const period = (f: F) => texts(f, "fromDate", "fromTime", "toDate", "toTime", "reason");
+export const addInstructor = async (_: FormState, f: F) => add("/instructors", { ...instructor(f), ...texts(f, "email", "branchId") }, "/instructors");
+export const saveInstructor = async (i: string, _: FormState, f: F) => send("PUT", `/instructors/${id(i)}`, instructor(f));
+export const setInstructorActive = async (i: string, active: boolean) => send("POST", `/instructors/${id(i)}/active`, { active });
+export const moveStudents = async (i: string, _: FormState, f: F) => send("POST", `/instructors/${id(i)}/move-students`, texts(f, "toInstructorId"));
+export const saveHours = async (i: string, _: FormState, f: F) => send("PUT", `/instructors/${id(i)}/hours`, {
+  days: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, ranges: ranges(f, `d${weekday}`) })),
+});
+export const saveDay = async (i: string, _: FormState, f: F) => {
+  const date = z.iso.date().safeParse(text(f, "date"));
+  if (!date.success) return { error: "Choose a date" };
+  const list = ranges(f, "day"), off = f.has("off");
+  if (!off && list.length === 0) return { error: "Enter the hours, or tick “Not working”" };
+  return send("PUT", `/instructors/${id(i)}/days/${date.data}`, { ranges: off ? [] : list });
+};
+export const clearDay = async (i: string, date: string) => send("PUT", `/instructors/${id(i)}/days/${z.iso.date().parse(date)}`, { ranges: null });
+export const addTimeOff = async (i: string, _: FormState, f: F) => send("POST", `/instructors/${id(i)}/time-off`, period(f));
+export const removeTimeOff = async (i: string, t: string) => send("DELETE", `/instructors/${id(i)}/time-off/${id(t)}`);
+export const saveAreas = async (i: string, _: FormState, f: F) => {
+  const lines = text(f, "areas").split("\n").map((l) => l.trim()).filter(Boolean);
+  const areas = lines.map((l) => /^(.+?),?\s+(\d{4})$/.exec(l)).map((m) => m && { suburb: m[1], postcode: m[2] });
+  const wrong = areas.indexOf(null);
+  if (wrong >= 0) return { error: `Write a suburb and a postcode, such as “Morley 6062”. Check: ${lines[wrong]}` };
+  return send("PUT", `/instructors/${id(i)}/areas`, { areas });
+};
+
+// --- Cars ---
+const car = (f: F) => ({
+  ...texts(f, "name", "registration", "transmission"), active: f.has("active"),
+  registrationExpiresOn: orNull(f, "registrationExpiresOn"), insuranceExpiresOn: orNull(f, "insuranceExpiresOn"),
+});
+export const addCar = async (i: string, _: FormState, f: F) => send("POST", "/vehicles", { ...car(f), instructorId: id(i) });
+export const saveCar = async (c: string, _: FormState, f: F) => send("PUT", `/vehicles/${id(c)}`, car(f));
+export const addCarTimeOff = async (c: string, _: FormState, f: F) => send("POST", `/vehicles/${id(c)}/time-off`, period(f));

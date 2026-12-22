@@ -74,10 +74,10 @@ export class Sessions {
           schoolId, familyId, userId, revokedAt: null,
           user: { status: "ACTIVE" }, school: { status: { not: "CLOSED" } },
         },
-        select: { audience: true, user: { select: { role: true } } },
+        select: { audience: true, user: { select: { role: true } }, school: { select: { status: true } } },
       });
       if (!live || live.audience !== claims.aud) return null;
-      return { userId, schoolId, familyId, role: live.user.role, audience: live.audience as Audience };
+      return { userId, schoolId, familyId, role: live.user.role, audience: live.audience as Audience, paused: live.school.status === "PAUSED" };
     });
   }
 
