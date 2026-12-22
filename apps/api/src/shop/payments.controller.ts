@@ -3,7 +3,7 @@ import { Body, Controller, Get, Headers, HttpCode, Inject, Param, Post, Put, Req
 import { branchToday, BusinessInput, BusinessView, CardsSwitch, CheckoutInput, DocumentInput, DocumentLink, invoiceLabel, LinkView, Ok, ORDER_TRANSITIONS, PaymentList, RefundInput, RefundPreview, unusedRefundCents } from "@lms/shared";
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { Allow, Public, Who, type Principal } from "../auth/access";
+import { Allow, EvenPaused, Public, Who, type Principal } from "../auth/access";
 import { lockStudent } from "../booking/credits";
 import { Database, ENV, type Tx } from "../core/database";
 import { AppError, notFound, parse } from "../core/errors";
@@ -114,6 +114,10 @@ export class PaymentsController {
       if (input.amountCents > view.maxCents) throw new AppError(409, "TOO_MUCH", "That is more than what is left of this payment");
       if (input.minutes !== view.minutes) throw new AppError(409, "TIME_CHANGED", "The unused lesson time has changed. Please look again.");
       const { purchase } = payment;
+      // Booked lessons are already taken out of the time that is left. Paying for them too would make them free.
+      if (input.amountCents > view.suggestedCents && purchase?.minutes && (await tx.creditEntry.findFirst({ where: { schoolId, purchaseId: purchase.id, reason: "BOOKING", booking: { status: { in: ["HELD", "CONFIRMED"] } } } }))) {
+        throw new AppError(409, "CANCEL_FIRST", "This student still has lessons booked with this package. Cancel them first, or pay back at most the suggested amount.");
+      }
       if (purchase && purchase.type !== "PACKAGE") {
         if (purchase.orderStatus === "BOOKED") throw new AppError(409, "CANCEL_FIRST", "Cancel this order first, so that the instructor's time is free");
         if (input.amountCents === view.maxCents && ORDER_TRANSITIONS[purchase.orderStatus].includes("REFUNDED")) await tx.purchase.updateMany({ where: { schoolId, id: purchase.id }, data: { orderStatus: "REFUNDED" } });
@@ -142,7 +146,7 @@ export class PaymentsController {
   }
 
   /** A link for one document, which works for 5 minutes. The phone opens it in its own PDF viewer. */
-  @Allow("credits.view") @Post("documents") @HttpCode(200)
+  @Allow("credits.view") @EvenPaused() @Post("documents") @HttpCode(200)
   async link(@Who() who: Principal, @Body() body: unknown) {
     const { kind, id } = parse(DocumentInput, body), { schoolId } = who;
     const found = await this.db.inSchool(schoolId, (tx) => (kind === "STATEMENT"

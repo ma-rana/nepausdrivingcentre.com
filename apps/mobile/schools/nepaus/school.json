@@ -8,7 +8,6 @@
   "easProjectId": "FILL_IN",
   "apiUrl": "https://api.topsolves.com",
   "design": "classic",
-  "colours": { "primary": "FILL_IN", "onPrimary": "FILL_IN", "accent": "FILL_IN" },
-  "icon": "./icon.png",
-  "splash": "./splash.png"
+  "colours": { "primary": "FILL_IN", "onPrimary": "FILL_IN", "primaryDark": "FILL_IN", "onPrimaryDark": "FILL_IN" },
+  "icon": "./icon.png"
 }

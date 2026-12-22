@@ -29,6 +29,7 @@ import { Sketches } from "./progress/sketches";
 import { SettingsController } from "./school/settings.controller";
 import { SchoolController } from "./school/school.controller";
 import { Schools } from "./school/schools";
+import { Sites } from "./site/sites";
 import { AdminAuth } from "./admin/admin-auth";
 import { AdminController } from "./admin/admin.controller";
 import { Alerts } from "./admin/alerts";
@@ -50,7 +51,7 @@ export class AppModule {
         { provide: ENV, useValue: env },
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
-        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, Push, LessonMessages, ExpiryWarnings, Bookings, Holds, Deletion, Sketches, Cards, AdminAuth, Alerts, Reports,
+        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, Push, LessonMessages, ExpiryWarnings, Bookings, Holds, Deletion, Sketches, Cards, AdminAuth, Alerts, Reports, Sites,
       ],
     };
   }

@@ -1,0 +1,19 @@
+{
+  "tagline": "Learn to drive with your own instructor.",
+  "intro": "One instructor and one car from your first lesson to your driving test. Book your lessons at times that suit you.",
+  "points": [
+    { "title": "The same instructor every time", "text": "Your instructor knows what you can do and what comes next." },
+    { "title": "Lessons you can plan", "text": "See the free times in the app, book one, and move it when your plans change." },
+    { "title": "See your progress", "text": "After each lesson you see what went well and what to practise." }
+  ],
+  "about": ["Nepaus Driving Centre teaches people to drive in Perth and Melbourne.", "You learn with your own instructor, in the instructor's own car, and you always know which skill comes next."],
+  "faq": [
+    { "q": "What do I need for my first lesson?", "a": "Your learner licence. We check it before you can book." },
+    { "q": "How do I pay?", "a": "You buy lesson time, and each lesson uses some of it. Ask us about cash and bank transfer." },
+    { "q": "What if I must cancel?", "a": "Move or cancel in the app. When it is free and when it costs something is in our policies." },
+    { "q": "Is the app my official log book?", "a": "No. Keep recording your hours in the official log book of your state." }
+  ],
+  "colours": { "main": "#1f4fbf", "onMain": "#ffffff" },
+  "appStore": null,
+  "playStore": null
+}

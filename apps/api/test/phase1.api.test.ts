@@ -219,6 +219,14 @@ describe("register, confirm and reset", () => {
     expect(subjects).toContain("You already have an account at School A");
     expect((await api.login("a", "student1", "SCHOOL_APP")).status).toBe(200);
   });
+  it("somebody who took another person's email first loses it", async () => {
+    await register("new@a.example"); await api.mail(); // the stranger, with a password they know
+    await register("new@a.example"); // later the real person
+    const [message] = await api.mail(), password = "my-own-long-password";
+    expect((await api.call("POST", "/auth/reset-password", { body: { token: tokenIn(message!.text), password } })).status).toBe(200);
+    expect((await login()).status).toBe(401);
+    expect((await api.login("a", "new", "SCHOOL_APP", { password })).status).toBe(200);
+  });
   it("a branch of another school is refused", async () => {
     const res = await api.call("POST", "/auth/register", {
       body: { school: { id: a.schoolId }, name: "X", email: "x@a.example", password: PASSWORD, phone: "0400000000", branchId: b.perth, transmission: "MANUAL" },

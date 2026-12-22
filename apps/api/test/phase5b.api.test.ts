@@ -118,6 +118,52 @@ describe("paying by card", () => {
   });
 });
 
+describe("after the security check", () => {
+  const problems = () => inA((tx) => tx.notification.findMany({ where: { schoolId: a.schoolId, type: "PAYMENT_PROBLEM" } }));
+  it("money paid back or lost inside Stripe is reported once, and our own refunds are not", async () => {
+    await cardsOn(); await buy(); const id = lastPayment(); await send(paidEvent(id));
+    const event = (type: string, object: object) => ({ id: `evt_${a.schoolId}_${++n}`, object: "event", type, account: ACCOUNT(), data: { object: { payment_intent: `pi_${id}`, ...object } } });
+    await send(event("refund.created", { id: "re_own", metadata: { refundId: randomUUID() } }));
+    await send(event("charge.dispute.closed", { id: "dp_won", status: "won" }));
+    await send(event("refund.created", { id: "re_other", metadata: {}, payment_intent: "pi_other_shop" }));
+    expect(await problems()).toHaveLength(0);
+    for (let i = 0; i < 2; i++) await send(event("refund.created", { id: "re_hand", metadata: {} }));
+    await send(event("charge.dispute.closed", { id: "dp_lost", status: "lost" }));
+    expect(await problems()).toHaveLength(2);
+  });
+  it("time bought during a move to another branch can be used there, and paying after leaving is reported", async () => {
+    await cardsOn(); await buy(); const id = lastPayment();
+    await inA((tx) => tx.student.updateMany({ where: { schoolId: a.schoolId, id: a.student1 }, data: { branchId: a.melbourne, instructorId: a.instructor2, status: "LEFT" } }));
+    await send(paidEvent(id));
+    expect(await left()).toBe(600);
+    expect(await problems()).toHaveLength(1);
+  });
+  it("a booked lesson cannot be paid back and kept", async () => {
+    await sell(); const { id } = (await payments())[0]; const { id: lesson } = (await book(at(4, "09:00"))).body;
+    const all = (minutes: number) => call("POST", `/payments/${id}/refund`, { id: randomUUID(), amountCents: 50_000, minutes, reason: "x" });
+    expect((await all(540)).body.code).toBe("CANCEL_FIRST");
+    await call("POST", `/bookings/${lesson}/cancel`, { expected: "FREE", by: "SCHOOL", reason: "x" });
+    expect((await all(600)).status).toBe(200);
+  });
+  it("after the last try the owner hears that a refund did not work", async () => {
+    await cardsOn(); await buy(); const id = lastPayment(); await send(paidEvent(id));
+    const refundId = randomUUID(); await call("POST", `/payments/${id}/refund`, { id: refundId, amountCents: 50_000, minutes: 600, reason: "x" });
+    refuse = new Error("account disconnected");
+    await api.app.get(Cards).sendRefund({ schoolId: a.schoolId, refundId }, true);
+    expect((await payments())[0].refunds[0].state).toBe("FAILED");
+  });
+  it("a late bill changes nothing, and a paused school can still take its papers out", async () => {
+    await cardsOn(); await sell();
+    const status = (s: "PAYMENT_DUE" | "PAUSED") => api.db.platform.school.update({ where: { id: a.schoolId }, data: { status: s }, select: { id: true } });
+    await status("PAYMENT_DUE");
+    expect((await buy()).status).toBe(200);
+    await status("PAUSED");
+    expect((await buy()).status).toBe(403);
+    expect((await call("POST", "/documents", { kind: "STATEMENT", id: a.student1 }, student)).status).toBe(200);
+    expect((await call("POST", "/exports", { what: "STUDENTS", from: today(), to: today() })).status).toBe(200);
+  });
+});
+
 describe("paying back", () => {
   const preview = async (id: string) => (await call("GET", `/payments/${id}/refund-preview`)).body;
   const refund = (id: string, amountCents: number, minutes: number, more = {}) => call("POST", `/payments/${id}/refund`, { id: randomUUID(), amountCents, minutes, reason: "Moving away", ...more });

@@ -40,7 +40,9 @@ services:
     <<: *app
     image: lms-api:${RELEASE:-local}
     command: ["node", "--import", "tsx", "src/worker.ts"]
-    volumes: [files:/files]
+    environment: { SITES_DIR: /sites }
+    # Finished websites. Nginx on the host reads this folder; it must belong to user 1000.
+    volumes: ["files:/files", "${SITES_PATH:-/srv/sites}:/sites"]
 
   web:
     <<: *app

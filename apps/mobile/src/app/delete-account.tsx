@@ -12,7 +12,7 @@ export default function DeleteAccount() {
   return (
     <Screen>
       <Card title="This cannot be undone">
-        <T>Your name, email, phone, addresses and contacts are removed. The school keeps its payment and lesson records without your name.</T>
+        <T>Your name, email, phone, addresses and contacts are removed. The school keeps its payment and lesson records without your name. Only invoices keep it, because an issued invoice cannot be changed.</T>
         {data.lessons > 0 && <T kind="strong">{data.lessons === 1 ? "1 booked lesson is" : `${data.lessons} booked lessons are`} cancelled.</T>}
         {data.minutes > 0 && <T kind="strong">You have {hours(data.minutes)} of paid lesson time left. Ask the school about money back before you delete.</T>}
         <Input label="Your password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" />

@@ -9,6 +9,7 @@ import { LessonMessages } from "./booking/messages";
 import { Jobs, type EmailJob, type NotificationJob, type ReceiptJob, type RefundJob, type ReminderJob } from "./jobs/jobs";
 import { Mailer } from "./jobs/mailer";
 import { Push } from "./jobs/push";
+import { Sites } from "./site/sites";
 import { Alerts } from "./admin/alerts";
 import { Cards } from "./shop/cards";
 import { ExpiryWarnings } from "./people/expiry";
@@ -38,11 +39,13 @@ await boss.work<ReceiptJob>("receipts", async (jobs) => {
 await boss.work<ReminderJob>("reminder", several, async (jobs) => {
   for (const job of jobs) await lessons.remind(job.data);
 });
-await boss.work<RefundJob>("refund", async (jobs) => {
-  for (const job of jobs) await app.get(Cards).sendRefund(job.data);
+await boss.work<RefundJob, void, { includeMetadata: true }>("refund", { includeMetadata: true }, async (jobs) => {
+  for (const job of jobs) await app.get(Cards).sendRefund(job.data, job.retryCount >= job.retryLimit);
 });
 await boss.schedule("compare", "30 20 * * *"); // before the office opens
 await boss.work("compare", () => app.get(Cards).compare());
+await boss.schedule("sites", "*/5 * * * *");
+await boss.work("sites", () => app.get(Sites).run());
 await boss.schedule("alerts", "*/10 * * * *");
 await boss.work("alerts", () => app.get(Alerts).run());
 await boss.schedule("expiry", "0 22 * * *"); // early morning in both cities

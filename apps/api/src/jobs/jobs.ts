@@ -29,6 +29,7 @@ export const QUEUES = {
   receipts: { retryLimit: 3, retryDelay: 300 },
   reminder: { retryLimit: 5, retryDelay: 30, retryBackoff: true },
   refund: { retryLimit: 12, retryDelay: 60, retryBackoff: true },
+  sites: { retryLimit: 1 },
   alerts: { retryLimit: 1 },
   compare: { retryLimit: 1 },
   expiry: { retryLimit: 3, retryDelay: 300 },

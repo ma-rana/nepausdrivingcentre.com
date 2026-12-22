@@ -15,7 +15,7 @@ const picture = (name: string) => (existsSync(join(base, name)) ? `./schools/${f
 const config: ExpoConfig = {
   name: s.name, slug: s.slug, scheme: s.scheme, version: "0.1.0", orientation: "default", userInterfaceStyle: "automatic",
   icon: picture("icon.png"),
-  ios: { bundleIdentifier: s.iosBundleId, supportsTablet: true },
+  ios: { bundleIdentifier: s.iosBundleId, supportsTablet: true, infoPlist: { ITSAppUsesNonExemptEncryption: false } },
   // The login is kept on this phone only, never in a cloud backup.
   android: { package: s.androidPackage, allowBackup: false },
   web: { bundler: "metro", output: "single" }, // for testing on a computer only

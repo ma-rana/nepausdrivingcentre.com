@@ -1,8 +1,8 @@
 import { Body, Controller, Get, HttpCode, Inject, Ip, Param, Post, Put, Query } from "@nestjs/common";
 import {
-  addDays, AnnouncementInput, AnnouncementList, branchToday, Dashboard, ExportFile, ExportQuery, MuteInput, MuteView, Ok, Report, ReportQuery, SchoolLocator, Sent, SiteInfo, SupportAccessEnd, SupportAccessInput, SupportView, WebsiteBranch, WebsiteTeam, WebsiteView,
+  addDays, AnnouncementInput, AnnouncementList, branchToday, Dashboard, ExportFile, ExportQuery, MuteInput, MuteView, Ok, Report, ReportQuery, SchoolLocator, Sent, SupportAccessEnd, SupportAccessInput, SupportView, WebsiteBranch, WebsiteTeam, WebsiteView,
 } from "@lms/shared";
-import { Allow, LoggedIn, Public, Who, type Principal } from "../auth/access";
+import { Allow, EvenPaused, LoggedIn, Public, Who, type Principal } from "../auth/access";
 import { Database, type Tx } from "../core/database";
 import { AppError, notFound, parse } from "../core/errors";
 import { RateLimit } from "../core/rate-limit";
@@ -11,20 +11,20 @@ import { Jobs } from "../jobs/jobs";
 import { actor, idFrom } from "../people/common";
 import { tell } from "../people/tell";
 import { Reports } from "./reports";
+import { hoursOf, Sites, TEAM } from "../site/sites";
 import { Schools } from "./schools";
 
-const TEAM = "websiteTeam", MUTE = "muteAnnouncements", mine = (userId: string) => `USER:${userId}`;
+const MUTE = "muteAnnouncements", mine = (userId: string) => `USER:${userId}`;
 /** A switch that Top Solves turned off hides the feature and keeps its data. Without a row it is on. */
 export async function requireFeature(tx: Tx, schoolId: string, name: "ANNOUNCEMENTS" | "DATA_EXPORT"): Promise<void> {
   const row = await tx.schoolFeature.findFirst({ where: { schoolId, name } });
   if (row && (!row.enabled || (row.endsAt && row.endsAt <= new Date()))) throw new AppError(403, "FEATURE_OFF", "This is not part of the school's plan");
 }
-const hoursOf = (json: unknown) => WebsiteBranch.shape.hours.safeParse(json).data ?? [];
 
 @Controller()
 export class OfficeController {
   constructor(
-    @Inject(Database) private readonly db: Database, @Inject(Reports) private readonly reports: Reports, @Inject(Jobs) private readonly jobs: Jobs, @Inject(RateLimit) private readonly limits: RateLimit, @Inject(Schools) private readonly schools: Schools,
+    @Inject(Database) private readonly db: Database, @Inject(Reports) private readonly reports: Reports, @Inject(Jobs) private readonly jobs: Jobs, @Inject(RateLimit) private readonly limits: RateLimit, @Inject(Schools) private readonly schools: Schools, @Inject(Sites) private readonly sites: Sites,
   ) {}
 
   // --- Dashboard, reports and exports ---
@@ -50,7 +50,7 @@ export class OfficeController {
     return Report.parse(await this.db.inSchool(schoolId, (tx) => this.reports.report(tx, schoolId, span)));
   }
   /** POST, because it leaves a trace: who took which data out, and how much. */
-  @Allow("revenue.view") @Post("exports") @HttpCode(200)
+  @Allow("revenue.view") @EvenPaused() @Post("exports") @HttpCode(200)
   async export(@Who() who: Principal, @Body() body: unknown, @Ip() ip: string) {
     const { what, ...span } = parse(ExportQuery, body), { schoolId, userId } = who;
     return ExportFile.parse(await this.db.inSchool(schoolId, async (tx) => {
@@ -100,14 +100,10 @@ export class OfficeController {
 
   // --- Website information ---
 
-  private async team(tx: Tx, schoolId: string): Promise<string[]> {
-    const row = await tx.setting.findFirst({ where: { schoolId, scope: "SCHOOL", name: TEAM } });
-    return WebsiteTeam.shape.instructorIds.safeParse(row?.value).data ?? [];
-  }
   @Allow("settings.change") @Get("website")
   async website(@Who() { schoolId }: Principal) {
     return WebsiteView.parse(await this.db.inSchool(schoolId, async (tx) => {
-      const visible = await this.team(tx, schoolId), school = await tx.school.findUniqueOrThrow({ where: { id: schoolId } });
+      const visible = await this.sites.team(tx, schoolId), school = await tx.school.findUniqueOrThrow({ where: { id: schoolId } });
       const people = await tx.instructor.findMany({ where: { schoolId, user: { status: "ACTIVE" } }, include: { user: { select: { name: true } } }, orderBy: { id: "asc" } });
       return {
         portal: this.schools.portalUrl(school, ""), ownDomain: school.ownDomain, team: people.map((i) => ({ id: i.id, name: i.user.name, visible: visible.includes(i.id) })),
@@ -139,16 +135,7 @@ export class OfficeController {
   @Public() @Get("schools/site")
   async site(@Query() query: unknown) {
     const { id: schoolId, name } = await this.schools.find(parse(SchoolLocator, query));
-    return SiteInfo.parse(await this.db.inSchool(schoolId, async (tx) => {
-      const visible = await this.team(tx, schoolId), now = new Date();
-      const branches = await tx.branch.findMany({ where: { schoolId, status: "ACTIVE" }, orderBy: { name: "asc" }, include: { products: { where: { visible: true, OR: [{ availableFrom: null }, { availableFrom: { lte: now } }] }, orderBy: [{ type: "asc" }, { position: "asc" }, { id: "asc" }] } } });
-      const people = await tx.instructor.findMany({ where: { schoolId, id: { in: visible }, user: { status: "ACTIVE" } }, include: { user: { select: { name: true } }, branch: true }, orderBy: { id: "asc" } });
-      const policies = await tx.policyDocument.findMany({ where: { schoolId, publishedAt: { not: null } }, include: { branch: true }, orderBy: { version: "desc" } }), seen = new Set<string>();
-      return {
-        name, branches: branches.map((b) => ({ ...b, hours: hoursOf(b.openingHours) })), team: people.map((i) => ({ name: i.user.name, branch: i.branch.name, bio: i.bio, languages: i.languages })),
-        policies: policies.filter((p) => { const k = `${p.type}:${p.branchId}`; return !seen.has(k) && seen.add(k); }).map((p) => ({ type: p.type, branch: p.branch?.name ?? null, body: p.body, publishedAt: p.publishedAt!.toISOString() })),
-      };
-    }));
+    return this.sites.info(schoolId, name);
   }
 
   // --- Help from an admin ---

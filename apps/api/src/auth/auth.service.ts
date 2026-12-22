@@ -54,7 +54,8 @@ export class AuthService {
       if (!user) {
         const existing = await tx.user.findFirstOrThrow({ where: { schoolId, email: input.email } });
         await this.jobs.sendEmail(tx, {
-          schoolId, userId: existing.id, template: existing.emailVerifiedAt ? "ALREADY_REGISTERED" : "VERIFY_EMAIL",
+          schoolId, userId: existing.id, // Somebody else may have used this email first. Choosing a new password ends theirs.
+          template: existing.emailVerifiedAt ? "ALREADY_REGISTERED" : "INVITE",
         });
         return;
       }

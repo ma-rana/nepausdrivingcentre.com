@@ -26,6 +26,7 @@ const Env = z
     EXPO_ACCESS_TOKEN: optional,
     /** Private photos. A folder that is backed up and that no web server shows. */
     FILES_DIR: z.string().min(1).default(fileURLToPath(new URL("../../../.local/files", import.meta.url))),
+    SITES_DIR: optional, // where finished public websites are written; empty = none are built
     STRIPE_SECRET_KEY: optional,
     STRIPE_WEBHOOK_SECRET: optional,
   })

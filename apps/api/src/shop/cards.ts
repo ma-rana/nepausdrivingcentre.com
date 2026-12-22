@@ -29,7 +29,9 @@ type Payment = Prisma.PaymentGetPayload<{ include: { purchase: true; lateFee: tr
 export async function settle(tx: Tx, payment: Payment, createdById: string | null): Promise<void> {
   const { schoolId, studentId, purchase } = payment;
   if (purchase?.minutes) {
-    await tx.creditEntry.createMany({ data: { schoolId, studentId, branchId: purchase.branchId, purchaseId: purchase.id, minutes: purchase.minutes, reason: "PURCHASE", createdById, onceKey: `purchase:${purchase.id}` }, skipDuplicates: true });
+    // The student may have changed branch while the payment page was open. Time can only be used where the student is.
+    const { branchId } = await tx.student.findFirstOrThrow({ where: { schoolId, id: studentId } });
+    await tx.creditEntry.createMany({ data: { schoolId, studentId, branchId, purchaseId: purchase.id, minutes: purchase.minutes, reason: "PURCHASE", createdById, onceKey: `purchase:${purchase.id}` }, skipDuplicates: true });
   }
   // The time of a package starts when it is paid.
   if (purchase?.expiresAt) await tx.purchase.updateMany({ where: { schoolId, id: purchase.id }, data: { expiresAt: new Date(Date.now() + purchase.expiresAt.getTime() - purchase.createdAt.getTime()) } });
@@ -97,7 +99,7 @@ export class Cards {
   async isOn(tx: Tx, schoolId: string): Promise<boolean> {
     if (!this.stripe) return false;
     const [row, school] = [await tx.setting.findFirst({ where: { schoolId, scope: "SCHOOL", name: CARDS_ON } }), await tx.school.findUniqueOrThrow({ where: { id: schoolId } })];
-    return row?.value === true && !!school.stripeAccountId && school.status === "ACTIVE";
+    return row?.value === true && !!school.stripeAccountId && (school.status === "ACTIVE" || school.status === "PAYMENT_DUE");
   }
 
   // --- Paying ---
@@ -190,15 +192,28 @@ export class Cards {
         if (id) await this.refundFailed(tx, schoolId, id);
         return;
       }
+      case "refund.created": { // made by hand in Stripe: our own ones carry a refundId
+        const { id, metadata, payment_intent } = event.data.object, intent = typeof payment_intent === "string" ? payment_intent : payment_intent?.id;
+        if (!metadata?.refundId && intent && (await tx.payment.findFirst({ where: { schoolId, stripePaymentIntentId: intent } }))) await this.outside(tx, schoolId, id, "Money was paid back in Stripe");
+        return;
+      }
+      case "charge.dispute.closed": {
+        const { id, status, payment_intent } = event.data.object, intent = typeof payment_intent === "string" ? payment_intent : payment_intent?.id;
+        if (status === "lost" && intent && (await tx.payment.findFirst({ where: { schoolId, stripePaymentIntentId: intent } }))) await this.outside(tx, schoolId, id, "A disputed payment was lost");
+        return;
+      }
       case "charge.dispute.created":
         await tellOwners(tx, this.jobs, schoolId, { type: "CARD_DISPUTE", onceKey: `dispute:${event.data.object.id}`, title: "A card payment is disputed", body: "Someone asked their bank for the money back. Answer in your Stripe account before the date shown there." });
     }
   }
+  private outside = (tx: Tx, schoolId: string, id: string, title: string) => tellOwners(tx, this.jobs, schoolId, {
+    type: "PAYMENT_PROBLEM", onceKey: `outside:${id}`, title, body: "The student still has the lesson time. Open the student and use “Correct the credit” to take it away. Do not use “Pay money back”: that would pay a second time.",
+  });
   private async paid(tx: Tx, schoolId: string, session: Stripe.Checkout.Session): Promise<void> {
     const id = session.metadata?.paymentId, found = id ? await tx.payment.findFirst({ where: { schoolId, id } }) : null;
     if (!found) return; // the school sells other things with the same Stripe account
     await lockStudent(tx, schoolId, found.studentId);
-    const payment = await tx.payment.findFirstOrThrow({ where: { schoolId, id: found.id }, include: { purchase: true, lateFee: { include: { payments: true } }, student: { include: { branch: true } } } });
+    const payment = await tx.payment.findFirstOrThrow({ where: { schoolId, id: found.id }, include: { purchase: true, lateFee: { include: { payments: true } }, student: { include: { user: { select: { status: true } } } } } });
     if (payment.status === "SUCCEEDED") return;
     if (session.amount_total !== payment.amountCents || session.currency !== "aud") {
       await writeAudit(tx, { schoolId, actor: { type: "SYSTEM" }, action: "payment.mismatch", recordType: "payment", recordId: payment.id, before: { amountCents: payment.amountCents }, after: { amountCents: session.amount_total, currency: session.currency } });
@@ -209,14 +224,17 @@ export class Cards {
     await settle(tx, payment, null);
     await writeAudit(tx, { schoolId, actor: { type: "SYSTEM" }, action: "payment.card", recordType: "payment", recordId: payment.id, after: { amountCents: payment.amountCents, purchaseId: payment.purchaseId, lateFeeId: payment.lateFeeId } });
     await tell(tx, this.jobs, schoolId, [payment.student.userId], { type: "PAID", onceKey: `paid:${payment.id}`, title: `Payment received: ${formatAud(payment.amountCents)}`, body: "Thank you. The invoice is in the app." });
+    if (payment.student.status === "LEFT" || payment.student.user.status !== "ACTIVE") {
+      await tellOwners(tx, this.jobs, schoolId, { type: "PAYMENT_PROBLEM", onceKey: `left:${payment.id}`, title: "Somebody paid after leaving the school", body: "The payment page was still open. Look in Reports > Payments, and pay the money back if it was a mistake." });
+    }
     const twice = payment.lateFee && (payment.lateFee.waivedAt || payment.lateFee.payments.some((p) => p.id !== payment.id && p.status === "SUCCEEDED"));
     if (twice) await tellOwners(tx, this.jobs, schoolId, { type: "PAYMENT_PROBLEM", onceKey: `twice:${payment.id}`, title: "A late fee was paid that was already closed", body: "Open the student's payments and give the money back." });
   }
 
   // --- Paying back ---
 
-  /** The refund is already saved, with the lesson time taken away. Asking twice pays back once. */
-  async sendRefund({ schoolId, refundId }: RefundJob): Promise<void> {
+  /** The refund is already saved, with the lesson time taken away. Asking twice pays back once. After the last try the owner hears about it. */
+  async sendRefund({ schoolId, refundId }: RefundJob, last = false): Promise<void> {
     const refund = await this.db.inSchool(schoolId, (tx) => tx.refund.findFirstOrThrow({ where: { schoolId, id: refundId }, include: { payment: true, school: true } }));
     const { payment, school } = refund;
     if (payment.method !== "CARD" || !payment.stripePaymentIntentId || !school.stripeAccountId || (await this.db.withoutSchool.webhookEvent.findFirst({ where: { provider: { in: ["refund", "refund-failed"] }, eventId: refundId } }))) return;
@@ -225,7 +243,7 @@ export class Cards {
       await this.stripe.refunds.create({ payment_intent: payment.stripePaymentIntentId, amount: refund.amountCents, metadata: { refundId } }, { stripeAccount: school.stripeAccountId, idempotencyKey: `refund:${refundId}` });
     } catch (e) {
       // A plain "no" does not become a "yes" by asking again. Anything else is tried again by the queue.
-      if (e instanceof Stripe.errors.StripeInvalidRequestError) return this.db.inSchool(schoolId, (tx) => this.refundFailed(tx, schoolId, refundId));
+      if (last || e instanceof Stripe.errors.StripeInvalidRequestError) return this.db.inSchool(schoolId, (tx) => this.refundFailed(tx, schoolId, refundId));
       throw new Error("Stripe did not take the refund");
     }
     await this.db.withoutSchool.webhookEvent.createMany({ data: { provider: "refund", eventId: refundId }, skipDuplicates: true });

@@ -1,0 +1,8 @@
+{
+  "cli": { "appVersionSource": "remote" },
+  "build": {
+    "nepaus-test": { "distribution": "internal", "env": { "SCHOOL": "nepaus" }, "android": { "buildType": "apk" } },
+    "nepaus": { "autoIncrement": true, "env": { "SCHOOL": "nepaus" } }
+  },
+  "submit": { "nepaus": {} }
+}
