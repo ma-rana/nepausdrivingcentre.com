@@ -1,6 +1,7 @@
 import { Me, Ok, StudentList, InstructorList, type Tokens } from "@lms/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, forget, get, keep, Refused, whenLoginEnds } from "./api";
+import { api, forget, getKept, keep, Refused, whenLoginEnds } from "./api";
+import { phoneToken } from "./push";
 import { readLogin } from "./store";
 
 /** `recordId` is the person's own student or instructor record. */
@@ -10,8 +11,8 @@ interface Session { state: State; start: () => Promise<void>; login: (t: Tokens)
 const Context = createContext<Session | null>(null);
 
 async function whoAmI(): Promise<Person> {
-  const me = await get(Me, "/me");
-  const mine = me.role === "STUDENT" ? (await get(StudentList, "/students")).items[0] : (await get(InstructorList, "/instructors")).items[0];
+  const me = await getKept(Me, "/me");
+  const mine = me.role === "STUDENT" ? (await getKept(StudentList, "/students")).items[0] : (await getKept(InstructorList, "/instructors")).items[0];
   if (!mine) throw new Refused(404, "NOT_FOUND", "Your account is not ready yet. Please call the school.");
   return { ...me, recordId: mine.id };
 }
@@ -38,7 +39,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     login: async (t) => { await keep(t); await start(); },
     logout: async (everywhere = false) => {
       // "Everywhere" must really happen. A normal log out also works without a connection.
-      const ask = api(Ok, "POST", everywhere ? "/auth/logout-all" : "/auth/logout", {});
+      const ask = api(Ok, "POST", everywhere ? "/auth/logout-all" : "/auth/logout", { pushToken: phoneToken() });
       await (everywhere ? ask : ask.catch(() => null));
       await forget();
       setState({ at: "out" });

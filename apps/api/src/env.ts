@@ -21,6 +21,8 @@ const Env = z
     EMAIL_TRANSPORT: z.enum(["console", "provider"]),
     EMAIL_API_KEY: optional,
     EMAIL_FROM: z.string().min(3),
+    PUSH_TRANSPORT: z.enum(["console", "expo"]).default("console"),
+    EXPO_ACCESS_TOKEN: optional,
     STRIPE_SECRET_KEY: optional,
     STRIPE_WEBHOOK_SECRET: optional,
   })

@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable } from "react-native";
 import { api, get, Refused } from "./api";
+import { connectPhone } from "./push";
 import { showDate, showTime, showWhen, STATUS } from "./show";
 import { Button, Card, Choice, Input, Loading, Row, T, useAction, useLoad } from "./ui";
 
@@ -41,6 +42,7 @@ export function PickTime({ student, moving, note, needsReason, body }: {
       const { id } = await api(Created, "POST", moving ? `/bookings/${moving.id}/move` : "/bookings", {
         ...(moving ? {} : { studentId: student.id }), ...body, startsAt: time, pickupId: pickup, reason: reason.trim() || null,
       });
+      void connectPhone(true);
       router.dismissTo("/"); router.push(`/lesson/${id}`);
     } catch (e) {
       const next = e instanceof Refused && e.code === "SLOT_TAKEN" ? (e.details as { next?: string[] } | undefined)?.next : undefined;

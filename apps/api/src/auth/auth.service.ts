@@ -164,8 +164,13 @@ export class AuthService {
     return result;
   }
 
-  async logout(who: Principal): Promise<void> {
-    await this.db.inSchool(who.schoolId, (tx) => this.sessions.end(tx, who.schoolId, { familyId: who.familyId }));
+  /** `pushToken`: this phone stops getting the person's messages. */
+  async logout(who: Principal, pushToken?: string): Promise<void> {
+    const { schoolId, userId, familyId } = who;
+    await this.db.inSchool(schoolId, async (tx) => {
+      await this.sessions.end(tx, schoolId, { familyId });
+      if (pushToken) await tx.pushToken.deleteMany({ where: { schoolId, userId, token: pushToken } });
+    });
   }
 
   async logoutAll(who: Principal, ip: string): Promise<void> {

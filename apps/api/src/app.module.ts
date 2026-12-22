@@ -2,6 +2,7 @@ import { Module, type DynamicModule } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { AccessGuard } from "./auth/access";
 import { BookingsController } from "./booking/bookings.controller";
+import { LessonMessages } from "./booking/messages";
 import { Bookings } from "./booking/bookings.service";
 import { AuthController } from "./auth/auth.controller";
 import { AuthService } from "./auth/auth.service";
@@ -13,6 +14,8 @@ import { RateLimit } from "./core/rate-limit";
 import type { Env } from "./env";
 import { Jobs } from "./jobs/jobs";
 import { Mailer } from "./jobs/mailer";
+import { Push } from "./jobs/push";
+import { MessagesController } from "./people/messages.controller";
 import { BranchesController } from "./people/branches.controller";
 import { ExpiryWarnings } from "./people/expiry";
 import { InstructorsController } from "./people/instructors.controller";
@@ -28,12 +31,12 @@ export class AppModule {
   static with(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController, BookingsController, ShopController],
+      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController, BookingsController, ShopController, MessagesController],
       providers: [
         { provide: ENV, useValue: env },
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
-        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, ExpiryWarnings, Bookings,
+        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, Push, LessonMessages, ExpiryWarnings, Bookings,
       ],
     };
   }

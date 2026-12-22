@@ -1,4 +1,5 @@
 // The login lives in the phone's own protected storage (Keychain or Keystore).
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
@@ -11,4 +12,24 @@ export const readLogin = async () => (web ? sessionStorage.getItem(KEY) : Secure
 export async function saveLogin(token: string | null) {
   if (web) return token ? sessionStorage.setItem(KEY, token) : sessionStorage.removeItem(KEY);
   return token ? SecureStore.setItemAsync(KEY, token, options) : SecureStore.deleteItemAsync(KEY, options);
+}
+
+// Booked lessons, kept for reading without signal. Only this app can read them, and logging out removes them.
+const SAVED = "saved:";
+export const saveCopy = (path: string, value: unknown) => AsyncStorage.setItem(SAVED + path, JSON.stringify(value));
+export async function readCopy(path: string): Promise<unknown> {
+  const text = await AsyncStorage.getItem(SAVED + path);
+  return text ? JSON.parse(text) : null;
+}
+export async function removeCopies() {
+  await AsyncStorage.multiRemove((await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(SAVED)));
+}
+export async function findKeptLesson(id: string): Promise<unknown> {
+  for (const key of await AsyncStorage.getAllKeys()) {
+    if (!key.startsWith(SAVED) || !key.includes("/bookings")) continue;
+    const { items } = JSON.parse((await AsyncStorage.getItem(key)) ?? "{}") as { items?: { id: string }[] };
+    const found = items?.find((l) => l.id === id);
+    if (found) return found;
+  }
+  return null;
 }

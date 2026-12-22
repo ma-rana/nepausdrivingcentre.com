@@ -2,19 +2,28 @@ import { BookingView, ChangeOutcomeView, Ok } from "@lms/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Linking } from "react-native";
-import { api, get, Refused } from "../../lib/api";
+import { api, get, getKept, Refused, useOffline } from "../../lib/api";
 import { outcomeText } from "../../lib/outcome";
 import { useMe } from "../../lib/session";
+import { findKeptLesson } from "../../lib/store";
 import { showTime, showWhen, STATUS } from "../../lib/show";
 import { Button, Card, Input, Loading, Screen, T, useAction, useLoad } from "../../lib/ui";
 
+/** Without a connection: the lesson from a list that was kept, when it was never opened by itself. */
+async function fromLists(id: string, error: unknown) {
+  if (!(error instanceof Refused) || error.code !== "OFFLINE") throw error;
+  const found = await findKeptLesson(id);
+  if (!found) throw error;
+  return BookingView.parse(found);
+}
+
 export default function Lesson() {
-  const { id } = useLocalSearchParams<{ id: string }>(), me = useMe(), student = me.role === "STUDENT";
+  const { id } = useLocalSearchParams<{ id: string }>(), offline = useOffline(), me = useMe(), student = me.role === "STUDENT";
   const { run, problem } = useAction(), [asking, setAsking] = useState(false), [reason, setReason] = useState(""), [lost, setLost] = useState("");
   const { data, error, again } = useLoad(async () => {
-    const lesson = await get(BookingView, `/bookings/${id}`);
+    const lesson = await getKept(BookingView, `/bookings/${id}`).catch((e) => fromLists(id, e));
     const waiting = lesson.status === "CONFIRMED" && lesson.type === "LESSON" && Date.parse(lesson.startsAt) > Date.now();
-    return { lesson, outcome: waiting ? await get(ChangeOutcomeView, `/bookings/${id}/change-preview`) : null };
+    return { lesson, outcome: waiting ? await get(ChangeOutcomeView, `/bookings/${id}/change-preview`).catch((e) => { if (e instanceof Refused && e.code === "OFFLINE") return null; throw e; }) : null };
   }, [id]);
   if (!data) return <Loading error={error} again={again} />;
   const { lesson: l, outcome } = data, started = Date.parse(l.startsAt) <= Date.now();
@@ -51,7 +60,7 @@ export default function Lesson() {
         ) : <Button quiet label="Cancel it" onPress={() => setAsking(true)} />}
       </Card>}
       {l.status === "CONFIRMED" && l.type === "TEST" && <Card><T>To change a driving test, call the school.</T></Card>}
-      {!student && started && l.status === "CONFIRMED" && l.type === "LESSON" && <Card title="After the lesson">
+      {!student && !offline && started && l.status === "CONFIRMED" && l.type === "LESSON" && <Card title="After the lesson">
         <Input label="Minutes lost because you were late" value={lost} onChangeText={setLost} keyboardType="number-pad" placeholder="0" hint="They go back to the student" />
         <Button label="The lesson is done" onPress={() => after("complete", { lostMinutes: Number(lost || 0) })} />
         <Button quiet label="The student did not come" onPress={() => after("no-show", {})} />

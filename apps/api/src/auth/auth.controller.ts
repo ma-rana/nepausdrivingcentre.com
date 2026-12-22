@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Inject, Ip, Post } from "@nestjs/common";
 import {
-  ChallengeRequest, EmailRequest, LoginRequest, LoginResponse, RefreshRequest, RegisterRequest, ResetPasswordRequest,
+  ChallengeRequest, EmailRequest, LoginRequest, LogoutRequest, LoginResponse, RefreshRequest, RegisterRequest, ResetPasswordRequest,
   Tokens, TwoStepConfirmResponse, TwoStepRequest, TwoStepSetupResponse, VerifyEmailRequest,
 } from "@lms/shared";
 import { parse } from "../core/errors";
@@ -51,8 +51,8 @@ export class AuthController {
   }
 
   @LoggedIn() @Post("logout") @HttpCode(200)
-  async logout(@Who() who: Principal) {
-    await this.auth.logout(who);
+  async logout(@Who() who: Principal, @Body() body: unknown) {
+    await this.auth.logout(who, parse(LogoutRequest, body ?? {}).pushToken);
     return ok;
   }
 

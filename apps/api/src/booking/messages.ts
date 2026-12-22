@@ -1,0 +1,71 @@
+// Tells the student and the instructor about a lesson. Phones show these texts on a locked screen, so
+// they hold a time and nothing private: no names, no address, no reason.
+import { Inject, Injectable } from "@nestjs/common";
+import { formatAud, type BranchTimeZone, type ChangeOutcome } from "@lms/shared";
+import { Database, type Tx } from "../core/database";
+import { Jobs, type ReminderJob } from "../jobs/jobs";
+import { loadSettings, type Settings } from "../school/settings";
+
+const HOUR = 3_600_000;
+export interface Lesson { id: string; schoolId: string; type: string; studentId: string; instructorId: string; startsAt: Date }
+
+/** "Wed 30 Dec at 8:00 am", on the branch's clock. */
+export function sayWhen(at: Date, timeZone: BranchTimeZone): string {
+  const parts = new Intl.DateTimeFormat("en-AU", { timeZone, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(at);
+  const p = (type: string) => parts.find((x) => x.type === type)?.value ?? "";
+  return `${p("weekday")} ${p("day")} ${p("month")} at ${p("hour")}:${p("minute")} ${p("dayPeriod").toLowerCase()}`;
+}
+const thing = (l: Lesson) => (l.type === "TEST" ? "Driving test" : "Lesson");
+const city = (timeZone: string) => `${timeZone.split("/")[1]} time`;
+
+@Injectable()
+export class LessonMessages {
+  constructor(@Inject(Database) private readonly db: Database, @Inject(Jobs) private readonly jobs: Jobs) {}
+
+  /** A new or moved lesson: tells both people and plans the reminders. */
+  async placed(tx: Tx, l: Lesson, timeZone: BranchTimeZone, s: Settings, movedFrom?: Date): Promise<void> {
+    const when = sayWhen(l.startsAt, timeZone);
+    if (movedFrom) await this.tell(tx, l, "MOVED", `${thing(l)} moved to ${when}`, `It was on ${sayWhen(movedFrom, timeZone)}. Times are ${city(timeZone)}.`);
+    else await this.tell(tx, l, "BOOKED", `${thing(l)} booked: ${when}`, `The time is ${city(timeZone)}. Open the app to see the details.`);
+    for (const [kind, hours] of [["FIRST", s.firstReminderHours], ["LAST", s.lastReminderHours]] as const) {
+      const at = new Date(l.startsAt.getTime() - hours * HOUR);
+      if (hours && at > new Date()) await this.jobs.planReminder(tx, { schoolId: l.schoolId, bookingId: l.id, kind }, at);
+    }
+  }
+
+  async cancelled(tx: Tx, l: Lesson, timeZone: BranchTimeZone, by: "STUDENT" | "SCHOOL", outcome?: ChangeOutcome): Promise<void> {
+    if (l.startsAt <= new Date()) return; // the office is correcting an old lesson
+    const cost = !outcome || l.type === "TEST" ? "" : outcome.kind === "SESSION_USED" ? " It was late, so the session is used."
+      : outcome.kind === "LATE_FEE" ? ` It was late, so there is a fee of ${formatAud(outcome.feeCents)}. Your session came back.` : " Your session came back.";
+    const body = `Cancelled by the ${by === "STUDENT" ? "student" : "school"}.`;
+    await this.tell(tx, l, "CANCELLED", `${thing(l)} cancelled: ${sayWhen(l.startsAt, timeZone)}`, body, body + cost);
+  }
+
+  /** Looks at the lesson again: it may have been moved or cancelled since the reminder was planned. */
+  async remind({ schoolId, bookingId, kind }: ReminderJob): Promise<void> {
+    await this.db.inSchool(schoolId, async (tx) => {
+      const l = await tx.booking.findFirst({ where: { schoolId, id: bookingId, status: "CONFIRMED", startsAt: { gt: new Date() } }, include: { branch: { select: { timeZone: true } } } });
+      if (!l) return;
+      const { lastReminderHours } = await loadSettings(tx, schoolId, l.branchId);
+      // The worker was stopped for a while: the last reminder is enough.
+      if (kind === "FIRST" && lastReminderHours && l.startsAt.getTime() - Date.now() <= lastReminderHours * HOUR) return;
+      await this.tell(tx, l, `REMINDER_${kind}`, `Reminder: ${thing(l).toLowerCase()} on ${sayWhen(l.startsAt, l.branch.timeZone)}`, `The time is ${city(l.branch.timeZone)}. Open the app to see the details.`);
+    });
+  }
+
+  private async tell(tx: Tx, l: Lesson, type: string, title: string, body: string, forStudent = body): Promise<void> {
+    const { schoolId } = l;
+    const student = await tx.student.findFirstOrThrow({ where: { schoolId, id: l.studentId }, select: { userId: true } });
+    const instructor = await tx.instructor.findFirstOrThrow({ where: { schoolId, id: l.instructorId }, select: { userId: true } });
+    const added = await tx.notification.createManyAndReturn({
+      data: [{ userId: student.userId, body: forStudent }, { userId: instructor.userId, body }].map((n) => ({ schoolId, type, title, onceKey: `booking:${l.id}:${type}`, ...n })),
+      skipDuplicates: true,
+    });
+    // An instructor has many lessons a day: their reminders go to the phone only.
+    for (const n of added) {
+      await this.jobs.sendNotification(tx, { schoolId, notificationId: n.id }, { email: n.userId === student.userId || !type.startsWith("REMINDER") });
+    }
+  }
+}
+/** The lesson a message is about, so that a tap can open it. */
+export const lessonOf = (onceKey: string): string | null => /^booking:([0-9a-f-]{36}):/.exec(onceKey)?.[1] ?? null;

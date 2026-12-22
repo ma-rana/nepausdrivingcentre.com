@@ -1,6 +1,7 @@
 export * from "./access";
 export * from "./cancellation";
 export * from "./credits";
+export * from "./messages";
 export * from "./money";
 export * from "./state";
 export * from "./time";

@@ -66,12 +66,12 @@ export class Mailer {
     if (message) await this.deliver(message);
   }
 
-  /** Email for now. Push to phones joins in phase 5a. */
+  /** The email copy, because people turn push messages off. The phone copy is in push.ts. */
   async notify({ schoolId, notificationId }: NotificationJob): Promise<void> {
     const n = await this.db.inSchool(schoolId, (tx) => tx.notification.findFirst({
-      where: { schoolId, id: notificationId, sentAt: null, user: { status: "ACTIVE" } }, include: { user: { select: { email: true } } } }));
+      where: { schoolId, id: notificationId, sentAt: null, user: { status: "ACTIVE" } }, include: { school: { select: { name: true } }, user: { select: { email: true } } } }));
     if (!n) return;
-    await this.deliver({ to: n.user.email, subject: n.title, text: n.body });
+    await this.deliver({ to: n.user.email, subject: n.title, text: `${n.body}\n\n${n.school.name}` });
     await this.db.inSchool(schoolId, (tx) => tx.notification.updateMany({ where: { schoolId, id: n.id }, data: { sentAt: new Date() } }));
   }
 

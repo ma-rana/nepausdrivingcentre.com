@@ -2,7 +2,7 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useFocusEffect } from "expo-router";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View, type TextInputProps } from "react-native";
-import { Refused } from "./api";
+import { Refused, useOffline } from "./api";
 import { config } from "./config";
 
 export function useColours() {
@@ -21,11 +21,14 @@ const s = StyleSheet.create({
 });
 
 export function Screen({ children, refresh }: { children: ReactNode; refresh?: () => Promise<void> }) {
-  const c = useColours(), [busy, setBusy] = useState(false);
+  const c = useColours(), offline = useOffline(), [busy, setBusy] = useState(false);
   const pull = refresh && (() => { setBusy(true); void refresh().finally(() => setBusy(false)); });
   return (
     <ScrollView style={{ backgroundColor: c.page }} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
-      refreshControl={pull ? <RefreshControl refreshing={busy} onRefresh={pull} tintColor={c.main} /> : undefined}>{children}</ScrollView>
+      refreshControl={pull ? <RefreshControl refreshing={busy} onRefresh={pull} tintColor={c.main} /> : undefined}>
+      {offline && <Card><T kind="strong">No connection</T><T>This was saved on your phone and may have changed.</T></Card>}
+      {children}
+    </ScrollView>
   );
 }
 export function T({ children, kind = "text" }: { children: ReactNode; kind?: "title" | "heading" | "text" | "soft" | "bad" | "strong" }) {

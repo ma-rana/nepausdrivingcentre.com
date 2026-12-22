@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { PhoneMessages } from "../lib/notifications";
 import { SessionProvider, useSession } from "../lib/session";
 import { Loading, useColours } from "../lib/ui";
 
@@ -11,6 +12,8 @@ function Screens() {
   // Where a person goes when a screen closes to them, such as after logging in or out.
   const home = role === null ? "(auth)" : role === "STUDENT" ? "(student)" : "(teacher)";
   return (
+    <>
+    {role !== null && <PhoneMessages />}
     <Stack screenOptions={{ headerStyle: { backgroundColor: c.card }, headerTintColor: c.ink, contentStyle: { backgroundColor: c.page }, headerBackButtonDisplayMode: "minimal" }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Protected guard={role === null} redirectTo={home}><Stack.Screen name="(auth)" options={{ headerShown: false }} /></Stack.Protected>
@@ -19,9 +22,10 @@ function Screens() {
         <Stack.Screen name="(teacher)" options={{ headerShown: false }} /><Stack.Screen name="student/[id]" options={{ title: "Student" }} />
       </Stack.Protected>
       <Stack.Protected guard={role !== null} redirectTo={home}>
-        <Stack.Screen name="lesson/[id]" options={{ title: "Lesson" }} /><Stack.Screen name="lesson/move" options={{ title: "Move the lesson" }} />
+        <Stack.Screen name="lesson/[id]" options={{ title: "Lesson" }} /><Stack.Screen name="messages" options={{ title: "Messages" }} /><Stack.Screen name="lesson/move" options={{ title: "Move the lesson" }} />
       </Stack.Protected>
     </Stack>
+    </>
   );
 }
 export default function Layout() {

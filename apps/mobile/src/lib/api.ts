@@ -1,13 +1,24 @@
 import { ApiError, Tokens } from "@lms/shared";
+import { useSyncExternalStore } from "react";
 import type { z } from "zod";
 import { config } from "./config";
-import { readLogin, saveLogin } from "./store";
+import { readCopy, readLogin, removeCopies, saveCopy, saveLogin } from "./store";
 
 /** Every refusal has a message that is safe to show. */
 export class Refused extends Error {
   constructor(readonly status: number, readonly code: string, message: string, readonly details?: unknown) { super(message); }
 }
 const offline = () => new Refused(0, "OFFLINE", "No connection. Please check your internet and try again.");
+
+let isOffline = false;
+const watchers = new Set<() => void>();
+function setOffline(now: boolean) {
+  if (now === isOffline) return;
+  isOffline = now;
+  watchers.forEach((f) => f());
+}
+/** True while the screen shows answers saved on the phone. */
+export const useOffline = () => useSyncExternalStore((f) => { watchers.add(f); return () => watchers.delete(f); }, () => isOffline);
 
 let access: { token: string; until: number } | null = null;
 let onEnd: () => void = () => {};
@@ -20,6 +31,7 @@ async function request(method: string, path: string, body: unknown, token?: stri
       method, signal: stop.signal, body: body === undefined ? undefined : JSON.stringify(body),
       headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
     });
+    setOffline(false);
     return { status: res.status, json: await res.json().catch(() => null) };
   } catch {
     throw offline();
@@ -38,7 +50,7 @@ export async function keep(tokens: Tokens) {
 }
 export async function forget() {
   access = null;
-  await saveLogin(null);
+  await Promise.all([saveLogin(null), removeCopies().catch(() => {})]);
 }
 
 let renewing: Promise<string> | null = null;
@@ -73,3 +85,18 @@ export async function api<S extends z.ZodType>(schema: S, method: string, path: 
   return schema.parse(res.json);
 }
 export const get = <S extends z.ZodType>(schema: S, path: string) => api(schema, "GET", path);
+
+/** Like `get`, and keeps the answer on the phone. Without a connection it gives the kept one. Never for free times. */
+export async function getKept<S extends z.ZodType>(schema: S, path: string): Promise<z.output<S>> {
+  try {
+    const answer = await get(schema, path);
+    await saveCopy(path, answer).catch(() => {}); // a full phone must not stop the screen
+    return answer;
+  } catch (e) {
+    if (!(e instanceof Refused) || e.code !== "OFFLINE") throw e;
+    const kept = schema.safeParse(await readCopy(path).catch(() => null));
+    if (!kept.success) throw e;
+    setOffline(true);
+    return kept.data;
+  }
+}

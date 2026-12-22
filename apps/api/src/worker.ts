@@ -4,21 +4,36 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { RateLimit } from "./core/rate-limit";
 import { loadEnv } from "./env";
-import { Jobs, type EmailJob, type NotificationJob } from "./jobs/jobs";
+import { LessonMessages } from "./booking/messages";
+import { Jobs, type EmailJob, type NotificationJob, type ReceiptJob, type ReminderJob } from "./jobs/jobs";
 import { Mailer } from "./jobs/mailer";
+import { Push } from "./jobs/push";
 import { ExpiryWarnings } from "./people/expiry";
 
 const app = await NestFactory.createApplicationContext(AppModule.with(loadEnv()), { logger: ["log", "warn", "error"] });
 app.enableShutdownHooks();
 const { boss } = app.get(Jobs);
 const mailer = app.get(Mailer);
+const push = app.get(Push);
+const lessons = app.get(LessonMessages);
 const limits = app.get(RateLimit);
 
-await boss.work<EmailJob>("email", async (jobs) => {
+// Several at once, each as its own job: one that fails does not send the others again.
+const several = { localConcurrency: 4 };
+await boss.work<EmailJob>("email", several, async (jobs) => {
   for (const job of jobs) await mailer.handle(job.data);
 });
-await boss.work<NotificationJob>("notification", async (jobs) => {
+await boss.work<NotificationJob>("notification", several, async (jobs) => {
   for (const job of jobs) await mailer.notify(job.data);
+});
+await boss.work<NotificationJob>("push", several, async (jobs) => {
+  for (const job of jobs) await push.send(job.data);
+});
+await boss.work<ReceiptJob>("receipts", async (jobs) => {
+  for (const job of jobs) await push.receipts(job.data);
+});
+await boss.work<ReminderJob>("reminder", several, async (jobs) => {
+  for (const job of jobs) await lessons.remind(job.data);
 });
 await boss.schedule("expiry", "0 22 * * *"); // early morning in both cities
 await boss.work("expiry", () => app.get(ExpiryWarnings).run());

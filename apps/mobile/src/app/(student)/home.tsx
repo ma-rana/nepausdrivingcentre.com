@@ -1,6 +1,6 @@
 import { Account, BookingList, StudentDetail } from "@lms/shared";
 import { router } from "expo-router";
-import { get } from "../../lib/api";
+import { getKept } from "../../lib/api";
 import { LessonLink } from "../../lib/parts";
 import { useMe } from "../../lib/session";
 import { hours } from "../../lib/show";
@@ -15,7 +15,7 @@ export default function Home() {
   const me = useMe();
   const { data, error, again } = useLoad(async () => {
     const [student, account, lessons] = await Promise.all([
-      get(StudentDetail, `/students/${me.recordId}`), get(Account, `/students/${me.recordId}/account`), get(BookingList, `/students/${me.recordId}/bookings`)]);
+      getKept(StudentDetail, `/students/${me.recordId}`), getKept(Account, `/students/${me.recordId}/account`), getKept(BookingList, `/students/${me.recordId}/bookings`)]);
     return { student, account, next: lessons.items.filter((l) => l.status === "CONFIRMED" && Date.parse(l.endsAt) > Date.now()).at(-1) };
   }, [me.recordId]);
   if (!data) return <Loading error={error} again={again} />;

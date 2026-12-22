@@ -119,6 +119,7 @@ export class Sessions {
 
   async end(tx: Tx, schoolId: string, which: { familyId: string } | { userId: string }): Promise<void> {
     await tx.refreshToken.updateMany({ where: { schoolId, ...which, revokedAt: null }, data: { revokedAt: new Date() } });
+    if ("userId" in which) await tx.pushToken.deleteMany({ where: { schoolId, userId: which.userId } });
   }
 
   challenge(c: Challenge): Promise<string> {

@@ -13,6 +13,7 @@ import { Jobs } from "../jobs/jobs";
 import { actor, idFrom, instructorReach, studentReach } from "../people/common";
 import { loadSettings, policyOf, StoredPolicy } from "../school/settings";
 import { giveBack, lockStudent, spend } from "./credits";
+import { LessonMessages } from "./messages";
 import { loadDiary, times, workingHours } from "./diary";
 
 const PROBLEM: Record<SlotProblem, string> = {
@@ -40,7 +41,8 @@ type Loaded = Prisma.BookingGetPayload<{ include: { branch: true } }>;
 
 @Injectable()
 export class Bookings {
-  constructor(@Inject(Database) private readonly db: Database, @Inject(Jobs) private readonly jobs: Jobs) {}
+  constructor(@Inject(Database) private readonly db: Database, @Inject(Jobs) private readonly jobs: Jobs,
+    @Inject(LessonMessages) private readonly messages: LessonMessages) {}
 
   async availability(who: Principal, q: { studentId: string; from?: string; days: number; pickupId?: string; movingId?: string; minutes?: number; override?: string }) {
     return this.db.inSchool(who.schoolId, async (tx) => {
@@ -121,10 +123,11 @@ export class Bookings {
       await lockStudent(tx, schoolId, found.studentId);
       const order = await tx.purchase.findFirstOrThrow({ where: { schoolId, id: purchaseId } });
       this.allowed(ORDER_TRANSITIONS, order.orderStatus, status);
-      const booking = await tx.booking.findFirst({ where: { schoolId, purchaseId, status: "CONFIRMED" } });
+      const booking = await tx.booking.findFirst({ where: { schoolId, purchaseId, status: "CONFIRMED" }, include: { branch: true } });
       if (booking) {
         if (status === "COMPLETED" && booking.startsAt > new Date()) throw new AppError(409, "NOT_STARTED", "This has not started yet");
         await this.setStatus(tx, booking, status, status === "CANCELLED" ? { cancelledAt: new Date(), cancelledBy: "SCHOOL", cancelReason: reason } : {});
+        if (status === "CANCELLED") await this.messages.cancelled(tx, booking, booking.branch.timeZone, "SCHOOL");
       }
       await tx.purchase.updateMany({ where: { schoolId, id: purchaseId }, data: { orderStatus: status } });
       await writeAudit(tx, {
@@ -143,7 +146,8 @@ export class Bookings {
     await this.db.inSchool(who.schoolId, async (tx) => {
       const booking = await this.findLocked(tx, who, param);
       if (booking.type === "TEST") throw new AppError(409, "USE_ORDER", "Cancel the driving test order instead");
-      await this.end(tx, who, booking, input, "booking.cancelled");
+      const { cancelledBy, outcome } = await this.end(tx, who, booking, input, "booking.cancelled");
+      await this.messages.cancelled(tx, booking, booking.branch.timeZone, cancelledBy, outcome);
     });
   }
 
@@ -156,7 +160,7 @@ export class Bookings {
       await this.end(tx, who, old, input, "booking.moved");
       const id = await this.place(tx, who, {
         ...input, pickupId: input.pickupId ?? old.pickupId, studentId: old.studentId, type: old.type, purchaseId: old.purchaseId,
-        minutes: Math.round((old.endsAt.getTime() - old.startsAt.getTime()) / 60_000), movedFromId: old.id, isNew: false,
+        minutes: Math.round((old.endsAt.getTime() - old.startsAt.getTime()) / 60_000), movedFromId: old.id, movedFrom: old.startsAt, isNew: false,
       });
       await writeAudit(tx, {
         schoolId: who.schoolId, actor: actor(who), action: "booking.made", recordType: "booking", recordId: id,
@@ -243,7 +247,7 @@ export class Bookings {
   }
 
   /** Ends a confirmed lesson with exactly the result the person was shown. */
-  private async end(tx: Tx, who: Principal, booking: Loaded, input: Change, action: string): Promise<void> {
+  private async end(tx: Tx, who: Principal, booking: Loaded, input: Change, action: string): Promise<{ cancelledBy: "STUDENT" | "SCHOOL"; outcome: ChangeOutcome }> {
     const { schoolId } = who;
     if ((who.role === "INSTRUCTOR" || input.excuse || (who.role === "OWNER" && input.by === "SCHOOL")) && !input.reason) {
       throw new AppError(400, "REASON_NEEDED", "Write a reason");
@@ -258,12 +262,13 @@ export class Bookings {
       schoolId, actor: actor(who), action, recordType: "booking", recordId: booking.id, before: { status: booking.status },
       after: { status: "CANCELLED", cancelledBy, kind: outcome.kind, feeCents: outcome.feeCents, excused: input.excuse }, reason: input.reason ?? undefined,
     });
+    return { cancelledBy, outcome };
   }
 
   /** Checks every rule again and saves the booking with its credit. The student must be locked. */
   private async place(tx: Tx, who: Principal, input: {
     studentId: string; startsAt: string; pickupId: string | null; overrideReason: string | null; type: "LESSON" | "TEST";
-    minutes?: number; purchaseId?: string | null; movedFromId?: string; isNew: boolean;
+    minutes?: number; purchaseId?: string | null; movedFromId?: string; movedFrom?: Date; isNew: boolean;
   }): Promise<string> {
     const { schoolId } = who;
     if (input.overrideReason && who.role !== "OWNER") throw notAllowed();
@@ -288,6 +293,7 @@ export class Bookings {
         reason: "BOOKING", bookingId: booking.id, onceKey: `booking:${booking.id}`, createdById: who.userId,
       });
     }
+    await this.messages.placed(tx, booking, student.branch.timeZone, diary.settings, input.movedFrom);
     await this.freeRetaken(tx, booking);
     return booking.id;
   }

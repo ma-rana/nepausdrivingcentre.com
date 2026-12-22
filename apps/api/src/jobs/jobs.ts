@@ -16,10 +16,17 @@ export interface NotificationJob {
   notificationId: string;
 }
 
+export interface ReminderJob { schoolId: string; bookingId: string; kind: "FIRST" | "LAST" }
+/** Expo's receipt number, and the phone it was for. */
+export interface ReceiptJob { schoolId: string; tickets: { ticket: string; phoneId: string }[] }
+
 /** Created by scripts/prepare-jobs.ts with the owner's login. The app's login cannot change tables. */
 export const QUEUES = {
   email: { retryLimit: 5, retryDelay: 30, retryBackoff: true },
   notification: { retryLimit: 5, retryDelay: 30, retryBackoff: true },
+  push: { retryLimit: 5, retryDelay: 30, retryBackoff: true },
+  receipts: { retryLimit: 3, retryDelay: 300 },
+  reminder: { retryLimit: 5, retryDelay: 30, retryBackoff: true },
   expiry: { retryLimit: 3, retryDelay: 300 },
   cleanup: { retryLimit: 1 },
 } as const;
@@ -45,7 +52,17 @@ export class Jobs implements OnModuleInit, OnModuleDestroy {
     await this.boss.send("email", job, { db: fromPrisma(tx) });
   }
 
-  async sendNotification(tx: Tx, job: NotificationJob): Promise<void> {
-    await this.boss.send("notification", job, { db: fromPrisma(tx) });
+  async sendNotification(tx: Tx, job: NotificationJob, o: { email: boolean } = { email: true }): Promise<void> {
+    // Two jobs, so that trouble with email does not send the phone message again.
+    if (o.email) await this.boss.send("notification", job, { db: fromPrisma(tx) });
+    await this.boss.send("push", job, { db: fromPrisma(tx) });
+  }
+
+  async planReminder(tx: Tx, job: ReminderJob, at: Date): Promise<void> {
+    await this.boss.send("reminder", job, { db: fromPrisma(tx), startAfter: at });
+  }
+
+  async checkReceipts(job: ReceiptJob): Promise<void> {
+    await this.boss.send("receipts", job, { startAfter: 15 * 60 });
   }
 }
