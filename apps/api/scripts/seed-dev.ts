@@ -1,0 +1,25 @@
+// Two invented schools for development. Refuses to run anywhere but this computer.
+import { loadEnv } from "../src/env";
+import { Database } from "../src/core/database";
+import { hashPassword } from "../src/auth/secrets";
+import { seedSchool } from "../test/seed";
+
+const env = loadEnv();
+if (env.NODE_ENV === "production" || !["127.0.0.1", "localhost"].includes(new URL(env.DATABASE_URL).hostname)) {
+  throw new Error("Test data is only for a local database");
+}
+const db = new Database(env);
+const PASSWORD = "local-test-password";
+const passwordHash = await hashPassword(PASSWORD);
+for (const [subdomain, name, ownDomain] of [
+  ["nadc", "Nepaus Driving Centre", "nepaus.localhost"],
+  ["demo", "Demo Driving School", "demo.localhost"],
+] as const) {
+  if (await db.platform.school.findUnique({ where: { subdomain }, select: { id: true } })) continue;
+  await seedSchool(db, { subdomain, name, ownDomain, emailDomain: `${subdomain}.example`, passwordHash });
+}
+await db.onModuleDestroy();
+console.log(`Test schools:
+  http://portal.nepaus.localhost:${env.WEB_PORT}   owner@nadc.example
+  http://portal.demo.localhost:${env.WEB_PORT}     owner@demo.example
+  Password for every test account: ${PASSWORD}`);

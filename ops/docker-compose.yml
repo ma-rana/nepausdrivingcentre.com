@@ -1,0 +1,50 @@
+# One VPS, three containers from this repository plus PostgreSQL. Nginx runs on the HOST, because it
+# also serves any other site on the server. Every port is bound to 127.0.0.1: nothing here is public.
+# Before first use, check the ports are free: sudo ss -ltnp | grep -E ':(3400|4300|5434)\b'
+name: lms
+
+x-app: &app
+  restart: unless-stopped
+  env_file: ../.env
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+  depends_on: { db: { condition: service_healthy } }
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_superuser
+      POSTGRES_DB: lms
+    secrets: [pg_superuser]
+    ports: ["127.0.0.1:5434:5432"]
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lms"]
+      interval: 10s
+      retries: 10
+
+  api:
+    <<: *app
+    image: lms-api:${RELEASE:-local}
+    build: { context: .., dockerfile: apps/api/Dockerfile }
+    command: ["node", "dist/main.js"]
+    ports: ["127.0.0.1:4300:4300"]
+
+  worker: # reminders, expired holds, email, push, website rebuilds
+    <<: *app
+    image: lms-api:${RELEASE:-local}
+    command: ["node", "dist/worker.js"]
+
+  web:
+    <<: *app
+    image: lms-web:${RELEASE:-local}
+    build: { context: .., dockerfile: apps/web/Dockerfile }
+    ports: ["127.0.0.1:3400:3400"]
+
+volumes:
+  db:
+
+secrets:
+  pg_superuser: { file: ../secrets/pg_superuser }

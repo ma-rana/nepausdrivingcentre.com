@@ -1,0 +1,1265 @@
+// Nepaus Driving Centre / Top Solves: database for the first release.
+//
+// 1. Every school table has schoolId, and every foreign key between school tables INCLUDES it, so a
+//    row can never point at another school's row. PostgreSQL row-level security (rules.sql) hides
+//    other schools even when a query is wrong.
+// 2. Money is whole cents. Credit is whole minutes. No decimals.
+// 3. Lists that only grow (credits, refunds, issued invoices, audit, security events, policy
+//    acceptances) have no updatedAt, and a trigger refuses UPDATE and DELETE.
+// 4. Every instant is UTC (timestamptz). Working hours are "HH:MM" on the branch clock.
+// 5. Json is only for content that is displayed, never filtered, and Zod checks it on write and read.
+//
+// Prisma cannot describe row-level security, exclusion constraints or triggers. They are in
+// rules.sql: paste it into the FIRST migration. The connection URL is in prisma.config.ts (Prisma 7).
+//
+// Later releases add: courses and quizzes, finance (expenses, cost split, month closing),
+// platform policies, and office users. See docs/BACKLOG.md.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ----------------------------------------------------------------------------
+// TOP SOLVES (platform). The school API role (lms_app) cannot write any of these.
+// ----------------------------------------------------------------------------
+
+model Plan {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  code              String   @unique // SOLO, SCHOOL, LARGE
+  name              String
+  monthlyCents      Int      @map("monthly_cents") // 3900, 6900, 11900
+  maxInstructors    Int      @map("max_instructors")
+  maxActiveStudents Int      @map("max_active_students")
+  maxBranches       Int      @map("max_branches")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  schools School[]
+
+  @@map("plans")
+}
+
+model School {
+  /// Top level: every school record points here. serviceType exists because Top Solves plans other businesses later.
+  id                String       @id @default(uuid(7)) @db.Uuid
+  name              String
+  serviceType       String       @default("DRIVING_SCHOOL") @map("service_type")
+  subdomain         String       @unique // "nadc" -> nadc.topsolves.com. Check RESERVED_SUBDOMAINS.
+  ownDomain         String?      @unique @map("own_domain") // "nepausdrivingcentre.com" -> portal. and admin. on it
+  status            SchoolStatus @default(ACTIVE)
+  planId            String       @map("plan_id") @db.Uuid
+  plan              Plan         @relation(fields: [planId], references: [id], onDelete: Restrict)
+  planEndsAt        DateTime?    @map("plan_ends_at") @db.Timestamptz(3)
+  stripeAccountId   String?      @unique @map("stripe_account_id") // Stripe Connect: money goes straight to the school
+  abn               String?
+  gstRegisteredFrom DateTime?    @map("gst_registered_from") @db.Date // null = not registered: documents say "Invoice" and show no GST
+  invoicePrefix     String       @default("INV") @map("invoice_prefix") // "NADC" -> NADC-0001
+  branding          Json         @default("{}") // logo, colours, app name, store IDs. Shape checked with Zod.
+  userTokens        UserToken[]
+  backupCodes       BackupCode[]
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  schoolLimits       SchoolLimit[]
+  schoolFeatures     SchoolFeature[]
+  checklistItems     ChecklistItem[]
+  adminSchools       AdminSchool[]
+  supportAccesss     SupportAccess[]
+  securityEvents     SecurityEvent[]
+  platformInvoices   PlatformInvoice[]
+  branchs            Branch[]
+  learnerRules       LearnerRule[]
+  settings           Setting[]
+  policyDocuments    PolicyDocument[]
+  policyAcceptances  PolicyAcceptance[]
+  teamProfiles       TeamProfile[]
+  users              User[]
+  refreshTokens      RefreshToken[]
+  students           Student[]
+  addresss           Address[]
+  instructors        Instructor[]
+  serviceAreas       ServiceArea[]
+  instructorHourss   InstructorHours[]
+  instructorDays     InstructorDay[]
+  resources          Resource[]
+  timeOffs           TimeOff[]
+  products           Product[]
+  purchases          Purchase[]
+  creditEntrys       CreditEntry[]
+  payments           Payment[]
+  refunds            Refund[]
+  lateFees           LateFee[]
+  invoices           Invoice[]
+  invoiceCounters    InvoiceCounter[]
+  bookings           Booking[]
+  skills             Skill[]
+  lessonReports      LessonReport[]
+  skillRatings       SkillRating[]
+  lessonCards        LessonCard[]
+  lessonCardReads    LessonCardRead[]
+  questions          Question[]
+  sessionQuizs       SessionQuiz[]
+  sessionQuizAnswers SessionQuizAnswer[]
+  pushTokens         PushToken[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+
+  @@map("schools")
+}
+
+model SchoolLimit {
+  /// Only rows that differ from the plan, e.g. OWNERS = 3.
+  id        String    @id @default(uuid(7)) @db.Uuid
+  schoolId  String    @map("school_id") @db.Uuid
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  name      String // INSTRUCTORS, ACTIVE_STUDENTS, BRANCHES, OWNERS
+  value     Int
+  endsAt    DateTime? @map("ends_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+  @@map("school_limits")
+}
+
+model SchoolFeature {
+  /// Switching a feature off hides it and never deletes data.
+  id        String    @id @default(uuid(7)) @db.Uuid
+  schoolId  String    @map("school_id") @db.Uuid
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  name      String // see docs/FEATURES.md
+  enabled   Boolean
+  endsAt    DateTime? @map("ends_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+  @@map("school_features")
+}
+
+model ChecklistItem {
+  /// The development checklist shown to the school at nadc.topsolves.com (phase 1).
+  id           String          @id @default(uuid(7)) @db.Uuid
+  schoolId     String          @map("school_id") @db.Uuid
+  school       School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  side         String // TOP_SOLVES or SCHOOL
+  title        String
+  position     Int
+  status       ChecklistStatus @default(NOT_STARTED)
+  plannedFor   DateTime?       @map("planned_for") @db.Date
+  approvedAt   DateTime?       @map("approved_at") @db.Timestamptz(3)
+  approvedById String?         @map("approved_by_id") @db.Uuid
+  schoolNote   String?         @map("school_note")
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@map("checklist_items")
+}
+
+model PlatformAdmin {
+  /// Kept apart from school users. An owner login can never open an admin portal.
+  id            String     @id @default(uuid(7)) @db.Uuid
+  email         String     @unique
+  passwordHash  String     @map("password_hash")
+  totpSecretEnc String?    @map("totp_secret_enc") // two-step login is required before any page opens
+  isTopSolves   Boolean    @default(false) @map("is_top_solves") // true = every school; false = only the schools in AdminSchool
+  status        UserStatus @default(ACTIVE)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  adminSchools   AdminSchool[]
+  supportAccesss SupportAccess[]
+
+  @@map("platform_admins")
+}
+
+model AdminSchool {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  schoolId  String        @map("school_id") @db.Uuid
+  school    School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  adminId   String        @map("admin_id") @db.Uuid
+  admin     PlatformAdmin @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([adminId, schoolId])
+  @@map("admin_schools")
+}
+
+model SupportAccess {
+  /// The owner allows an admin to see student details for a limited time. Every visit is audited.
+  id          String        @id @default(uuid(7)) @db.Uuid
+  schoolId    String        @map("school_id") @db.Uuid
+  school      School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  adminId     String        @map("admin_id") @db.Uuid
+  admin       PlatformAdmin @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  allowedById String        @map("allowed_by_id") @db.Uuid
+  allowedBy   User          @relation(fields: [schoolId, allowedById], references: [schoolId, id], onDelete: Restrict)
+  reason      String
+  endsAt      DateTime      @map("ends_at") @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@map("support_access")
+}
+
+model SecurityEvent {
+  /// Append-only. IDs only, never a name, email or phone number.
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  type      String // LOGIN_FAILED, NEW_DEVICE, ACCOUNT_LOCKED, EXPORT, CROSS_SCHOOL_BLOCKED ...
+  accountId String?  @map("account_id") @db.Uuid
+  device    String?
+  ip        String?
+  success   Boolean
+  detail    Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, createdAt])
+  @@map("security_events")
+}
+
+model PlatformInvoice {
+  /// Top Solves -> school. Lines include the free services, so the school sees what it gets.
+  id          String    @id @default(uuid(7)) @db.Uuid
+  schoolId    String    @map("school_id") @db.Uuid
+  school      School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  number      Int       @unique
+  month       DateTime  @db.Date
+  lines       Json
+  amountCents Int       @map("amount_cents")
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz(3)
+  paidAt      DateTime? @map("paid_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, month])
+  @@map("platform_invoices")
+}
+
+model WebhookEvent {
+  /// Insert first, inside the handler's transaction. A duplicate id means "already handled".
+  id        String   @id @default(uuid(7)) @db.Uuid
+  provider  String
+  eventId   String   @map("event_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([provider, eventId])
+  @@map("webhook_events")
+}
+
+// ----------------------------------------------------------------------------
+// SCHOOL, BRANCHES AND SETTINGS
+// ----------------------------------------------------------------------------
+
+model Branch {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  schoolId     String       @map("school_id") @db.Uuid
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  name         String
+  city         String
+  state        String // WA or VIC
+  timeZone     String       @map("time_zone") // Australia/Perth, Australia/Melbourne
+  status       BranchStatus @default(ACTIVE) // CLOSED = hidden from new students, history kept
+  phone        String?
+  email        String?
+  address      String?
+  openingHours Json         @default("{}") @map("opening_hours")
+  areas        String[]
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  learnerRules    LearnerRule[]
+  policyDocuments PolicyDocument[]
+  students        Student[]
+  instructors     Instructor[]
+  products        Product[]
+  purchases       Purchase[]
+  creditEntrys    CreditEntry[]
+  bookings        Booking[]
+
+  @@unique([schoolId, id])
+  @@map("branches")
+}
+
+model LearnerRule {
+  /// Every rule has a start date: WA has announced 80 hours with no date yet.
+  id             String   @id @default(uuid(7)) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  school         School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  branchId       String   @map("branch_id") @db.Uuid
+  branch         Branch   @relation(fields: [schoolId, branchId], references: [schoolId, id], onDelete: Restrict)
+  effectiveFrom  DateTime @map("effective_from") @db.Date
+  requiredHours  Int      @map("required_hours")
+  nightHours     Int      @map("night_hours")
+  underAge       Int      @map("under_age")
+  logBookWording String   @map("log_book_wording")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, branchId, effectiveFrom])
+  @@map("learner_rules")
+}
+
+model Setting {
+  /// Read the branch value first, then the school value, then the code default.
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  scope     String // "SCHOOL" or a branch id
+  name      String
+  value     Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, scope, name])
+  @@map("settings")
+}
+
+model PolicyDocument {
+  /// Never edit a published version: publish a new one.
+  id          String     @id @default(uuid(7)) @db.Uuid
+  schoolId    String     @map("school_id") @db.Uuid
+  school      School     @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  branchId    String?    @map("branch_id") @db.Uuid
+  branch      Branch?    @relation(fields: [schoolId, branchId], references: [schoolId, id], onDelete: Restrict)
+  type        PolicyType
+  version     Int
+  body        String
+  publishedAt DateTime?  @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  policyAcceptances PolicyAcceptance[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, type, version])
+  @@map("policy_documents")
+}
+
+model PolicyAcceptance {
+  /// Append-only.
+  id        String         @id @default(uuid(7)) @db.Uuid
+  schoolId  String         @map("school_id") @db.Uuid
+  school    School         @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  policyId  String         @map("policy_id") @db.Uuid
+  policy    PolicyDocument @relation(fields: [schoolId, policyId], references: [schoolId, id], onDelete: Restrict)
+  userId    String         @map("user_id") @db.Uuid
+  user      User           @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, policyId, userId])
+  @@map("policy_acceptances")
+}
+
+model TeamProfile {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  name      String
+  photoKey  String?  @map("photo_key")
+  shortText String   @map("short_text")
+  visible   Boolean  @default(false) // needs the person's permission
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@map("team_profiles")
+}
+
+// ----------------------------------------------------------------------------
+// PEOPLE
+// ----------------------------------------------------------------------------
+
+model User {
+  /// One login per person IN EACH SCHOOL: the same email may exist in two schools.
+  id              String       @id @default(uuid(7)) @db.Uuid
+  schoolId        String       @map("school_id") @db.Uuid
+  school          School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  email           String // always lower case
+  passwordHash    String       @map("password_hash") // Argon2id
+  role            Role
+  status          UserStatus   @default(ACTIVE)
+  name            String
+  phone           String?
+  emailVerifiedAt DateTime?    @map("email_verified_at") @db.Timestamptz(3)
+  totpSecretEnc   String?      @map("totp_secret_enc") // required for OWNER
+  totpConfirmedAt DateTime?    @map("totp_confirmed_at") @db.Timestamptz(3) // set after the first correct code
+  totpLastStep    Int?         @map("totp_last_step") // a code works once
+  userTokens      UserToken[]
+  backupCodes     BackupCode[]
+  anonymizedAt    DateTime?    @map("anonymized_at") @db.Timestamptz(3) // account deletion scrubs personal details and keeps money records
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  supportAccesss    SupportAccess[]
+  policyAcceptances PolicyAcceptance[]
+  refreshTokens     RefreshToken[]
+  student           Student?
+  instructor        Instructor?
+  pushTokens        PushToken[]
+  notifications     Notification[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, email])
+  @@map("users")
+}
+
+model RefreshToken {
+  /// Rotated on every use. Reuse of an old token ends the whole family.
+  id        String    @id @default(uuid(7)) @db.Uuid
+  schoolId  String    @map("school_id") @db.Uuid
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
+  tokenHash String    @unique @map("token_hash")
+  familyId  String    @map("family_id") @db.Uuid
+  audience  String // SCHOOL_APP or OWNER_PORTAL
+  device    String?
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, userId])
+  @@map("refresh_tokens")
+}
+
+model UserToken {
+  /// Links sent by email. Single use, short life, only the hash is stored.
+  id        String           @id @default(uuid(7)) @db.Uuid
+  schoolId  String           @map("school_id") @db.Uuid
+  school    School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  userId    String           @map("user_id") @db.Uuid
+  user      User             @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
+  purpose   UserTokenPurpose
+  tokenHash String           @unique @map("token_hash")
+  expiresAt DateTime         @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?        @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, userId])
+  @@map("user_tokens")
+}
+
+model BackupCode {
+  /// For a lost phone. Ten for each owner, each works once.
+  id        String    @id @default(uuid(7)) @db.Uuid
+  schoolId  String    @map("school_id") @db.Uuid
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, userId, codeHash])
+  @@map("backup_codes")
+}
+
+model RateLimit {
+  /// Counts attempts. The key is a hash, so no email or address is stored here.
+  key     String   @id
+  count   Int
+  resetAt DateTime @map("reset_at") @db.Timestamptz(3)
+
+  @@index([resetAt])
+  @@map("rate_limits")
+}
+
+enum UserTokenPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+  INVITE
+}
+
+model Student {
+  /// PRIVACY: the learner licence number and photo are never stored, only that it was checked.
+  id                 String        @id @default(uuid(7)) @db.Uuid
+  schoolId           String        @map("school_id") @db.Uuid
+  school             School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  userId             String        @map("user_id") @db.Uuid
+  user               User          @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
+  branchId           String        @map("branch_id") @db.Uuid
+  branch             Branch        @relation(fields: [schoolId, branchId], references: [schoolId, id], onDelete: Restrict)
+  instructorId       String?       @map("instructor_id") @db.Uuid
+  instructor         Instructor?   @relation(fields: [schoolId, instructorId], references: [schoolId, id], onDelete: Restrict)
+  status             StudentStatus @default(PENDING)
+  transmission       Transmission
+  licenceCheckedAt   DateTime?     @map("licence_checked_at") @db.Timestamptz(3)
+  licenceCheckedById String?       @map("licence_checked_by_id") @db.Uuid
+  licenceExpiresOn   DateTime?     @map("licence_expires_on") @db.Date
+  emergencyName      String?       @map("emergency_name")
+  emergencyPhone     String?       @map("emergency_phone")
+  guardianName       String?       @map("guardian_name") // required under 18
+  guardianPhone      String?       @map("guardian_phone")
+  officeNotes        String?       @map("office_notes") // never sent to the student
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  addresss        Address[]
+  purchases       Purchase[]
+  creditEntrys    CreditEntry[]
+  payments        Payment[]
+  invoices        Invoice[]
+  bookings        Booking[]
+  lessonCardReads LessonCardRead[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, userId])
+  @@index([schoolId, branchId, status])
+  @@index([schoolId, instructorId])
+  @@map("students")
+}
+
+model Address {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  studentId String   @map("student_id") @db.Uuid
+  student   Student  @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  label     String
+  street    String
+  suburb    String
+  postcode  String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  bookings Booking[]
+
+  @@unique([schoolId, id])
+  @@map("addresses")
+}
+
+model Instructor {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  schoolId          String   @map("school_id") @db.Uuid
+  school            School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  userId            String   @map("user_id") @db.Uuid
+  user              User     @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
+  branchId          String   @map("branch_id") @db.Uuid
+  branch            Branch   @relation(fields: [schoolId, branchId], references: [schoolId, id], onDelete: Restrict)
+  licenceNumber     String   @map("licence_number")
+  licenceExpiresOn  DateTime @map("licence_expires_on") @db.Date // warn at 60 and 14 days, block new bookings after
+  languages         String[]
+  bio               String?
+  maxActiveStudents Int?     @map("max_active_students") // null = the branch default (15)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  students         Student[]
+  serviceAreas     ServiceArea[]
+  instructorHourss InstructorHours[]
+  instructorDays   InstructorDay[]
+  resources        Resource[]
+  timeOffs         TimeOff[]
+  bookings         Booking[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, userId])
+  @@map("instructors")
+}
+
+model ServiceArea {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  schoolId     String     @map("school_id") @db.Uuid
+  school       School     @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  instructorId String     @map("instructor_id") @db.Uuid
+  instructor   Instructor @relation(fields: [schoolId, instructorId], references: [schoolId, id], onDelete: Restrict)
+  suburb       String
+  postcode     String
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, instructorId, suburb, postcode])
+  @@map("service_areas")
+}
+
+model InstructorHours {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  schoolId     String     @map("school_id") @db.Uuid
+  school       School     @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  instructorId String     @map("instructor_id") @db.Uuid
+  instructor   Instructor @relation(fields: [schoolId, instructorId], references: [schoolId, id], onDelete: Restrict)
+  weekday      Int // 1 = Monday ... 7 = Sunday
+  startTime    String     @map("start_time") // "09:00" on the branch clock
+  endTime      String     @map("end_time")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, instructorId])
+  @@map("instructor_hours")
+}
+
+model InstructorDay {
+  /// Replaces the weekly hours for one date: a day off (no times), a shorter day or extra hours.
+  id           String     @id @default(uuid(7)) @db.Uuid
+  schoolId     String     @map("school_id") @db.Uuid
+  school       School     @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  instructorId String     @map("instructor_id") @db.Uuid
+  instructor   Instructor @relation(fields: [schoolId, instructorId], references: [schoolId, id], onDelete: Restrict)
+  date         DateTime   @db.Date
+  startTime    String?    @map("start_time")
+  endTime      String?    @map("end_time")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, instructorId, date])
+  @@map("instructor_days")
+}
+
+model Resource {
+  /// A car today. Called "resource" so another kind of school can use a room later.
+  id                    String       @id @default(uuid(7)) @db.Uuid
+  schoolId              String       @map("school_id") @db.Uuid
+  school                School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  type                  ResourceType @default(CAR)
+  instructorId          String       @map("instructor_id") @db.Uuid
+  instructor            Instructor   @relation(fields: [schoolId, instructorId], references: [schoolId, id], onDelete: Restrict)
+  name                  String
+  registration          String
+  transmission          Transmission
+  registrationExpiresOn DateTime?    @map("registration_expires_on") @db.Date
+  insuranceExpiresOn    DateTime?    @map("insurance_expires_on") @db.Date
+  active                Boolean      @default(true)
+  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  timeOffs TimeOff[]
+  bookings Booking[]
+
+  @@unique([schoolId, id])
+  @@map("resources")
+}
+
+model TimeOff {
+  /// For an instructor OR a car (rules.sql checks that exactly one is set).
+  id           String      @id @default(uuid(7)) @db.Uuid
+  schoolId     String      @map("school_id") @db.Uuid
+  school       School      @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  instructorId String?     @map("instructor_id") @db.Uuid
+  instructor   Instructor? @relation(fields: [schoolId, instructorId], references: [schoolId, id], onDelete: Restrict)
+  resourceId   String?     @map("resource_id") @db.Uuid
+  resource     Resource?   @relation(fields: [schoolId, resourceId], references: [schoolId, id], onDelete: Restrict)
+  startsAt     DateTime    @map("starts_at") @db.Timestamptz(3)
+  endsAt       DateTime    @map("ends_at") @db.Timestamptz(3)
+  reason       String?
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@map("time_off")
+}
+
+// ----------------------------------------------------------------------------
+// PRODUCTS, CREDITS AND MONEY (whole cents, whole minutes)
+// ----------------------------------------------------------------------------
+
+model Product {
+  /// Once sold: hide it, never delete it. A new price applies to new purchases only.
+  id              String      @id @default(uuid(7)) @db.Uuid
+  schoolId        String      @map("school_id") @db.Uuid
+  school          School      @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  branchId        String      @map("branch_id") @db.Uuid
+  branch          Branch      @relation(fields: [schoolId, branchId], references: [schoolId, id], onDelete: Restrict)
+  type            ProductType
+  name            String
+  description     String
+  priceCents      Int         @map("price_cents")
+  minutes         Int? // packages only: total minutes of credit
+  sessionMinutes  Int?        @map("session_minutes")
+  expiryDays      Int?        @map("expiry_days")
+  included        String[]
+  needsInstructor Boolean     @default(false) @map("needs_instructor")
+  position        Int         @default(0)
+  visible         Boolean     @default(true)
+  availableFrom   DateTime?   @map("available_from") @db.Timestamptz(3)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  purchases Purchase[]
+
+  @@unique([schoolId, id])
+  @@map("products")
+}
+
+model Purchase {
+  /// Keeps its OWN copy of name, price and minutes. Services also use the order fields.
+  id           String      @id @default(uuid(7)) @db.Uuid
+  schoolId     String      @map("school_id") @db.Uuid
+  school       School      @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  studentId    String      @map("student_id") @db.Uuid
+  student      Student     @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  branchId     String      @map("branch_id") @db.Uuid
+  branch       Branch      @relation(fields: [schoolId, branchId], references: [schoolId, id], onDelete: Restrict)
+  productId    String      @map("product_id") @db.Uuid
+  product      Product     @relation(fields: [schoolId, productId], references: [schoolId, id], onDelete: Restrict)
+  type         ProductType
+  name         String
+  priceCents   Int         @map("price_cents")
+  minutes      Int?
+  expiresAt    DateTime?   @map("expires_at") @db.Timestamptz(3)
+  orderStatus  OrderStatus @default(NEW) @map("order_status")
+  orderDetails Json        @default("{}") @map("order_details") // preferred dates, test centre, confirmed time, result
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  creditEntrys CreditEntry[]
+  payments     Payment[]
+  bookings     Booking[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId])
+  @@map("purchases")
+}
+
+model CreditEntry {
+  /// APPEND-ONLY. Balance = sum(minutes). See packages/shared/src/credits.ts.
+  id          String       @id @default(uuid(7)) @db.Uuid
+  schoolId    String       @map("school_id") @db.Uuid
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  studentId   String       @map("student_id") @db.Uuid
+  student     Student      @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  branchId    String       @map("branch_id") @db.Uuid
+  branch      Branch       @relation(fields: [schoolId, branchId], references: [schoolId, id], onDelete: Restrict)
+  purchaseId  String?      @map("purchase_id") @db.Uuid
+  purchase    Purchase?    @relation(fields: [schoolId, purchaseId], references: [schoolId, id], onDelete: Restrict)
+  bookingId   String?      @map("booking_id") @db.Uuid
+  booking     Booking?     @relation(fields: [schoolId, bookingId], references: [schoolId, id], onDelete: Restrict)
+  minutes     Int // plus or minus, never 0
+  reason      CreditReason
+  note        String? // required for ADJUSTMENT
+  createdById String?      @map("created_by_id") @db.Uuid // null = the system
+  onceKey     String       @map("once_key") // "purchase:<id>", "booking:<id>:<purchase>": a retry cannot add it twice
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, onceKey])
+  @@index([schoolId, studentId])
+  @@map("credit_entries")
+}
+
+model Payment {
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  schoolId              String        @map("school_id") @db.Uuid
+  school                School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  studentId             String        @map("student_id") @db.Uuid
+  student               Student       @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  purchaseId            String?       @map("purchase_id") @db.Uuid
+  purchase              Purchase?     @relation(fields: [schoolId, purchaseId], references: [schoolId, id], onDelete: Restrict)
+  lateFeeId             String?       @map("late_fee_id") @db.Uuid
+  lateFee               LateFee?      @relation(fields: [schoolId, lateFeeId], references: [schoolId, id], onDelete: Restrict)
+  invoiceId             String?       @map("invoice_id") @db.Uuid
+  invoice               Invoice?      @relation(fields: [schoolId, invoiceId], references: [schoolId, id], onDelete: Restrict)
+  amountCents           Int           @map("amount_cents")
+  method                PaymentMethod
+  status                PaymentStatus @default(PENDING)
+  stripePaymentIntentId String?       @unique @map("stripe_payment_intent_id")
+  recordedById          String?       @map("recorded_by_id") @db.Uuid // cash and bank transfer
+  paidAt                DateTime?     @map("paid_at") @db.Timestamptz(3)
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  refunds Refund[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId])
+  @@map("payments")
+}
+
+model Refund {
+  /// APPEND-ONLY. The sum for a payment never passes the amount paid (checked in the service).
+  id             String   @id @default(uuid(7)) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  school         School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  paymentId      String   @map("payment_id") @db.Uuid
+  payment        Payment  @relation(fields: [schoolId, paymentId], references: [schoolId, id], onDelete: Restrict)
+  amountCents    Int      @map("amount_cents")
+  reason         String
+  stripeRefundId String?  @unique @map("stripe_refund_id")
+  createdById    String   @map("created_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@map("refunds")
+}
+
+model LateFee {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  schoolId     String    @map("school_id") @db.Uuid
+  school       School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  bookingId    String    @map("booking_id") @db.Uuid
+  booking      Booking   @relation(fields: [schoolId, bookingId], references: [schoolId, id], onDelete: Restrict)
+  amountCents  Int       @map("amount_cents")
+  waivedAt     DateTime? @map("waived_at") @db.Timestamptz(3)
+  waivedReason String?   @map("waived_reason")
+  waivedById   String?   @map("waived_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  payments Payment[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, bookingId])
+  @@map("late_fees")
+}
+
+model Invoice {
+  /// APPEND-ONLY once issued. Paid or unpaid comes from payments. A mistake = credit note + new invoice.
+  id          String      @id @default(uuid(7)) @db.Uuid
+  schoolId    String      @map("school_id") @db.Uuid
+  school      School      @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  studentId   String      @map("student_id") @db.Uuid
+  student     Student     @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  type        InvoiceType
+  number      Int // NADC-0001, in order for each school, never reused
+  creditForId String?     @map("credit_for_id") @db.Uuid
+  creditFor   Invoice?    @relation("Invoice_creditFor", fields: [schoolId, creditForId], references: [schoolId, id], onDelete: Restrict)
+  seller      Json // copy of the company details on the day
+  buyer       Json
+  lines       Json
+  totalCents  Int         @map("total_cents")
+  gstCents    Int         @default(0) @map("gst_cents")
+  dueOn       DateTime?   @map("due_on") @db.Date
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  payments            Payment[]
+  invoicesByCreditFor Invoice[] @relation("Invoice_creditFor")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, number])
+  @@map("invoices")
+}
+
+model InvoiceCounter {
+  /// Lock this row, add 1, insert the invoice: all in one transaction, so there are no gaps.
+  id         String   @id @default(uuid(7)) @db.Uuid
+  schoolId   String   @map("school_id") @db.Uuid
+  school     School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  lastNumber Int      @default(0) @map("last_number")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId])
+  @@map("invoice_counters")
+}
+
+// ----------------------------------------------------------------------------
+// BOOKINGS
+// ----------------------------------------------------------------------------
+
+model Booking {
+  /// The database refuses overlaps for the instructor, the car and the student (rules.sql).
+  id           String        @id @default(uuid(7)) @db.Uuid
+  schoolId     String        @map("school_id") @db.Uuid
+  school       School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  type         BookingType   @default(LESSON)
+  studentId    String        @map("student_id") @db.Uuid
+  student      Student       @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  branchId     String        @map("branch_id") @db.Uuid
+  branch       Branch        @relation(fields: [schoolId, branchId], references: [schoolId, id], onDelete: Restrict)
+  instructorId String        @map("instructor_id") @db.Uuid
+  instructor   Instructor    @relation(fields: [schoolId, instructorId], references: [schoolId, id], onDelete: Restrict)
+  resourceId   String        @map("resource_id") @db.Uuid
+  resource     Resource      @relation(fields: [schoolId, resourceId], references: [schoolId, id], onDelete: Restrict)
+  purchaseId   String?       @map("purchase_id") @db.Uuid // a test booking belongs to a sold service
+  purchase     Purchase?     @relation(fields: [schoolId, purchaseId], references: [schoolId, id], onDelete: Restrict)
+  pickupId     String?       @map("pickup_id") @db.Uuid
+  pickup       Address?      @relation(fields: [schoolId, pickupId], references: [schoolId, id], onDelete: Restrict)
+  startsAt     DateTime      @map("starts_at") @db.Timestamptz(3) // UTC
+  endsAt       DateTime      @map("ends_at") @db.Timestamptz(3)
+  blockedFrom  DateTime      @map("blocked_from") @db.Timestamptz(3) // startsAt minus the travel gap
+  blockedTo    DateTime      @map("blocked_to") @db.Timestamptz(3) // endsAt plus the travel gap
+  minutes      Int // credit used
+  status       BookingStatus
+  holdReason   HoldReason?   @map("hold_reason") // while HELD: waiting for payment, or for the school's approval
+  heldUntil    DateTime?     @map("held_until") @db.Timestamptz(3)
+  policy       Json // CancellationPolicy as it was at booking time
+  movedFromId  String?       @map("moved_from_id") @db.Uuid
+  movedFrom    Booking?      @relation("Booking_movedFrom", fields: [schoolId, movedFromId], references: [schoolId, id], onDelete: Restrict)
+  cancelledAt  DateTime?     @map("cancelled_at") @db.Timestamptz(3)
+  cancelledBy  String?       @map("cancelled_by") // STUDENT or SCHOOL
+  cancelReason String?       @map("cancel_reason")
+  countsAsLate Boolean       @default(false) @map("counts_as_late")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  creditEntrys       CreditEntry[]
+  lateFee            LateFee?
+  bookingByMovedFrom Booking?      @relation("Booking_movedFrom")
+  lessonReport       LessonReport?
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, movedFromId])
+  @@index([schoolId, instructorId, startsAt])
+  @@index([schoolId, studentId, startsAt])
+  @@index([status, heldUntil])
+  @@map("bookings")
+}
+
+// ----------------------------------------------------------------------------
+// PROGRESS, LESSON CARDS AND THE QUICK QUIZ
+// ----------------------------------------------------------------------------
+
+model Skill {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  name      String
+  group     String?
+  position  Int
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  lessonReports LessonReport[]
+  skillRatings  SkillRating[]
+  lessonCards   LessonCard[]
+  questions     Question[]
+
+  @@unique([schoolId, id])
+  @@map("skills")
+}
+
+model LessonReport {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  schoolId    String    @map("school_id") @db.Uuid
+  school      School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  bookingId   String    @map("booking_id") @db.Uuid
+  booking     Booking   @relation(fields: [schoolId, bookingId], references: [schoolId, id], onDelete: Restrict)
+  startedAt   DateTime  @map("started_at") @db.Timestamptz(3)
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz(3)
+  feedback    String?
+  sketchKey   String?   @map("sketch_key") // private file, opened only through a link that expires
+  nextSkillId String?   @map("next_skill_id") @db.Uuid
+  nextSkill   Skill?    @relation(fields: [schoolId, nextSkillId], references: [schoolId, id], onDelete: Restrict)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  skillRatings SkillRating[]
+  sessionQuiz  SessionQuiz?
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, bookingId])
+  @@map("lesson_reports")
+}
+
+model SkillRating {
+  /// 1 introduced, 2 needs help, 3 needs reminders, 4 independent
+  id        String       @id @default(uuid(7)) @db.Uuid
+  schoolId  String       @map("school_id") @db.Uuid
+  school    School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  reportId  String       @map("report_id") @db.Uuid
+  report    LessonReport @relation(fields: [schoolId, reportId], references: [schoolId, id], onDelete: Restrict)
+  skillId   String       @map("skill_id") @db.Uuid
+  skill     Skill        @relation(fields: [schoolId, skillId], references: [schoolId, id], onDelete: Restrict)
+  rating    Int
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, reportId, skillId])
+  @@map("skill_ratings")
+}
+
+model LessonCard {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  schoolId      String    @map("school_id") @db.Uuid
+  school        School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  skillId       String    @map("skill_id") @db.Uuid
+  skill         Skill     @relation(fields: [schoolId, skillId], references: [schoolId, id], onDelete: Restrict)
+  goal          String
+  steps         String[]
+  pictureKey    String?   @map("picture_key")
+  commonMistake String    @map("common_mistake")
+  safetyCheck   String    @map("safety_check")
+  stateNotes    Json      @default("{}") @map("state_notes") // { "WA": "...", "VIC": "..." }
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz(3) // only after an instructor has checked it
+  checkedById   String?   @map("checked_by_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  lessonCardReads LessonCardRead[]
+
+  @@unique([schoolId, id])
+  @@map("lesson_cards")
+}
+
+model LessonCardRead {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  schoolId  String     @map("school_id") @db.Uuid
+  school    School     @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  cardId    String     @map("card_id") @db.Uuid
+  card      LessonCard @relation(fields: [schoolId, cardId], references: [schoolId, id], onDelete: Restrict)
+  studentId String     @map("student_id") @db.Uuid
+  student   Student    @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, cardId, studentId])
+  @@map("lesson_card_reads")
+}
+
+model Question {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  schoolId    String    @map("school_id") @db.Uuid
+  school      School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  skillId     String    @map("skill_id") @db.Uuid
+  skill       Skill     @relation(fields: [schoolId, skillId], references: [schoolId, id], onDelete: Restrict)
+  states      String[] // ["WA"], ["VIC"] or both
+  text        String
+  imageKey    String?   @map("image_key")
+  answers     Json // [{ text, correct }], exactly one correct
+  explanation String
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  checkedById String?   @map("checked_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessionQuizAnswers SessionQuizAnswer[]
+
+  @@unique([schoolId, id])
+  @@map("questions")
+}
+
+model SessionQuiz {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  schoolId  String       @map("school_id") @db.Uuid
+  school    School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  reportId  String       @map("report_id") @db.Uuid
+  report    LessonReport @relation(fields: [schoolId, reportId], references: [schoolId, id], onDelete: Restrict)
+  skippedAt DateTime?    @map("skipped_at") @db.Timestamptz(3) // then it goes to the phone that evening, still optional
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessionQuizAnswers SessionQuizAnswer[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, reportId])
+  @@map("session_quizzes")
+}
+
+model SessionQuizAnswer {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  schoolId   String      @map("school_id") @db.Uuid
+  school     School      @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  quizId     String      @map("quiz_id") @db.Uuid
+  quiz       SessionQuiz @relation(fields: [schoolId, quizId], references: [schoolId, id], onDelete: Restrict)
+  questionId String      @map("question_id") @db.Uuid
+  question   Question    @relation(fields: [schoolId, questionId], references: [schoolId, id], onDelete: Restrict)
+  asked      Json // the question as it was shown
+  answer     String?
+  correct    Boolean?
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, quizId, questionId])
+  @@map("session_quiz_answers")
+}
+
+// ----------------------------------------------------------------------------
+// MESSAGES AND AUDIT
+// ----------------------------------------------------------------------------
+
+model PushToken {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@map("push_tokens")
+}
+
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  schoolId  String    @map("school_id") @db.Uuid
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
+  type      String
+  title     String
+  body      String
+  sentAt    DateTime? @map("sent_at") @db.Timestamptz(3)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  onceKey   String    @map("once_key") // "booking:<id>:24h": a retry cannot send it twice
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, onceKey, userId])
+  @@map("notifications")
+}
+
+model AuditLog {
+  /// APPEND-ONLY for everyone, admins included. Never write names, phones or addresses into it.
+  id         String   @id @default(uuid(7)) @db.Uuid
+  schoolId   String   @map("school_id") @db.Uuid
+  school     School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  actorType  String   @map("actor_type") // USER, PLATFORM_ADMIN or SYSTEM
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String // product.price_changed
+  recordType String   @map("record_type")
+  recordId   String?  @map("record_id")
+  before     Json?
+  after      Json?
+  reason     String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, createdAt])
+  @@map("audit_log")
+}
+
+// ----------------------------------------------------------------------------
+// ENUMS
+// ----------------------------------------------------------------------------
+
+enum SchoolStatus {
+  ACTIVE
+  PAYMENT_DUE
+  LIMITED
+  PAUSED
+  CLOSED
+}
+
+enum BranchStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum ChecklistStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  READY_TO_CHECK
+  DONE
+}
+
+enum Role {
+  STUDENT
+  INSTRUCTOR
+  OWNER
+}
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+  DISABLED
+  ANONYMIZED
+}
+
+enum StudentStatus {
+  PENDING
+  ACTIVE
+  ON_HOLD
+  PASSED
+  LEFT
+}
+
+enum Transmission {
+  AUTOMATIC
+  MANUAL
+}
+
+enum ResourceType {
+  CAR
+}
+
+enum PolicyType {
+  TERMS
+  PRIVACY
+  CANCELLATION
+  SCHOOL_RULES
+}
+
+enum ProductType {
+  PACKAGE
+  SERVICE
+  ADD_ON
+}
+
+enum OrderStatus {
+  NEW
+  BOOKED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum CreditReason {
+  PURCHASE
+  BOOKING
+  BOOKING_RETURN
+  LOST_TIME
+  ADJUSTMENT
+  TRANSFER
+  REFUND
+  EXPIRY
+}
+
+enum PaymentMethod {
+  CARD
+  CASH
+  BANK_TRANSFER
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum InvoiceType {
+  INVOICE
+  CREDIT_NOTE
+}
+
+enum BookingType {
+  LESSON
+  TEST
+}
+
+enum BookingStatus {
+  HELD
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+  RELEASED
+}
+
+enum HoldReason {
+  PAYMENT
+  APPROVAL
+}

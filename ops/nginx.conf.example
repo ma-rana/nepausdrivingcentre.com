@@ -1,0 +1,86 @@
+# /etc/nginx/sites-available/lms.conf. `nginx -t` checks EVERY site on the server: if it complains, do not reload.
+# Certificates: one wildcard for *.topsolves.com (DNS challenge), one for each school's own domain.
+
+upstream lms_api { server 127.0.0.1:4300; keepalive 16; }
+upstream lms_web { server 127.0.0.1:3400; keepalive 16; }
+
+limit_req_zone $binary_remote_addr zone=lms_login:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=lms_api:10m rate=20r/s;
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name nepausdrivingcentre.com www.nepausdrivingcentre.com portal.nepausdrivingcentre.com
+                admin.nepausdrivingcentre.com nadc.topsolves.com api.topsolves.com;
+    location /.well-known/acme-challenge/ { root /var/www/html; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+# Public website: static files only. No login, no student data.
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name nepausdrivingcentre.com;
+    ssl_certificate     /etc/letsencrypt/live/nepausdrivingcentre.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/nepausdrivingcentre.com/privkey.pem;
+    root /srv/sites/nepausdrivingcentre.com/current;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    location / { try_files $uri $uri/ $uri.html =404; }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name www.nepausdrivingcentre.com;
+    ssl_certificate     /etc/letsencrypt/live/nepausdrivingcentre.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/nepausdrivingcentre.com/privkey.pem;
+    return 301 https://nepausdrivingcentre.com$request_uri;
+}
+
+# Portals on the school's own domain. nadc.topsolves.com is the same block with the topsolves.com certificate.
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name portal.nepausdrivingcentre.com admin.nepausdrivingcentre.com;
+    ssl_certificate     /etc/letsencrypt/live/nepausdrivingcentre.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/nepausdrivingcentre.com/privkey.pem;
+    client_max_body_size 10m;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "same-origin" always;
+    # Content-Security-Policy is set by the web app, because it needs a new nonce for each page.
+    location / {
+        proxy_pass http://lms_web;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header x-middleware-subrequest "";
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name api.topsolves.com;
+    ssl_certificate     /etc/letsencrypt/live/topsolves.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/topsolves.com/privkey.pem;
+    client_max_body_size 10m;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    location /auth/     { limit_req zone=lms_login burst=10 nodelay; proxy_pass http://lms_api; }
+    location /webhooks/ { proxy_pass http://lms_api; }   # signature checked in the API; never rate-limited here
+    location /          { limit_req zone=lms_api burst=40 nodelay; proxy_pass http://lms_api; }
+}

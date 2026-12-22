@@ -1,0 +1,40 @@
+// Slow or outside work is saved as a job in the SAME transaction as the change that caused it, so a
+// restart cannot lose it. A job holds IDs only: the job table is not a place for secrets or names.
+import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import { fromPrisma, PgBoss } from "pg-boss";
+import { ENV, type Tx } from "../core/database";
+import type { Env } from "../env";
+
+export interface EmailJob {
+  schoolId: string;
+  userId: string;
+  template: "VERIFY_EMAIL" | "RESET_PASSWORD" | "INVITE" | "ALREADY_REGISTERED";
+}
+
+/** Created by scripts/prepare-jobs.ts with the owner's login. The app's login cannot change tables. */
+export const QUEUES = {
+  email: { retryLimit: 5, retryDelay: 30, retryBackoff: true },
+  cleanup: { retryLimit: 1 },
+} as const;
+
+@Injectable()
+export class Jobs implements OnModuleInit, OnModuleDestroy {
+  readonly boss: PgBoss;
+
+  constructor(@Inject(ENV) env: Env) {
+    this.boss = new PgBoss({ connectionString: env.DATABASE_URL, migrate: false, createSchema: false, max: 4 });
+    this.boss.on("error", (e: Error) => new Logger("Jobs").error(e.name));
+  }
+
+  async onModuleInit() {
+    await this.boss.start();
+  }
+
+  async onModuleDestroy() {
+    await this.boss.stop({ graceful: true, timeout: 5000 });
+  }
+
+  async sendEmail(tx: Tx, job: EmailJob): Promise<void> {
+    await this.boss.send("email", job, { db: fromPrisma(tx) });
+  }
+}

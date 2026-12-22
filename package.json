@@ -1,0 +1,21 @@
+{
+  "name": "nepausdrivingcentre",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/api", "apps/web", "packages/*"],
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "db:start": "node scripts/local-db.mjs start",
+    "db:stop": "node scripts/local-db.mjs stop",
+    "dev": "node scripts/dev.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p apps/api && tsc -p apps/web && tsc -p packages/shared"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@types/node": "22.19.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

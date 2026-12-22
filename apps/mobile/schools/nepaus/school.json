@@ -1,0 +1,14 @@
+{
+  "schoolId": "FILL_IN_AFTER_THE_SCHOOL_IS_CREATED",
+  "name": "Nepaus Driving Centre",
+  "slug": "nepaus-driving-centre",
+  "scheme": "nepaus",
+  "iosBundleId": "com.nepausdrivingcentre.app",
+  "androidPackage": "com.nepausdrivingcentre.app",
+  "easProjectId": "FILL_IN",
+  "apiUrl": "https://api.topsolves.com",
+  "design": "classic",
+  "colours": { "primary": "FILL_IN", "onPrimary": "FILL_IN", "accent": "FILL_IN" },
+  "icon": "./icon.png",
+  "splash": "./splash.png"
+}

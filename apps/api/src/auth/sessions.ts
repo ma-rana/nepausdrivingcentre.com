@@ -1,0 +1,133 @@
+import { randomUUID } from "node:crypto";
+import { Inject, Injectable } from "@nestjs/common";
+import type { Audience, Tokens } from "@lms/shared";
+import { jwtVerify, SignJWT } from "jose";
+import { Database, ENV, type Tx } from "../core/database";
+import { notLoggedIn } from "../core/errors";
+import { writeSecurityEvent } from "../core/records";
+import type { Env } from "../env";
+import type { Principal } from "./access";
+import { hashToken, newToken, tokenSchool } from "./secrets";
+
+/** A phone that lost the answer may send the old refresh token again within this time. */
+const RETRY_MS = 20_000;
+const SCHOOL_AUDIENCES: readonly Audience[] = ["SCHOOL_APP", "OWNER_PORTAL"];
+const CHALLENGE = "TWO_STEP_CHALLENGE";
+
+export interface Challenge {
+  userId: string;
+  schoolId: string;
+  audience: Audience;
+}
+
+@Injectable()
+export class Sessions {
+  private readonly key: Uint8Array;
+
+  constructor(@Inject(ENV) private readonly env: Env, @Inject(Database) private readonly db: Database) {
+    this.key = new TextEncoder().encode(env.ACCESS_TOKEN_SECRET);
+  }
+
+  private sign(claims: Record<string, string>, audience: string, subject: string, expires: Date) {
+    return new SignJWT(claims).setProtectedHeader({ alg: "HS256" }).setIssuer("lms")
+      .setAudience(audience).setSubject(subject).setIssuedAt().setExpirationTime(expires).sign(this.key);
+  }
+
+  private async read(token: string, audience: string | string[]) {
+    try {
+      return (await jwtVerify(token, this.key, { issuer: "lms", audience, algorithms: ["HS256"] })).payload;
+    } catch {
+      return null;
+    }
+  }
+
+  async create(
+    tx: Tx,
+    user: { id: string; schoolId: string },
+    o: { audience: Audience; device?: string | null; familyId?: string },
+  ): Promise<Tokens> {
+    const familyId = o.familyId ?? randomUUID();
+    const refreshToken = newToken(user.schoolId);
+    const refreshExpiresAt = new Date(Date.now() + this.env.REFRESH_TOKEN_DAYS * 86_400_000);
+    const accessExpiresAt = new Date(Date.now() + this.env.ACCESS_TOKEN_MINUTES * 60_000);
+    await tx.refreshToken.create({
+      data: {
+        schoolId: user.schoolId, userId: user.id, familyId, audience: o.audience, device: o.device ?? null,
+        tokenHash: hashToken(refreshToken), expiresAt: refreshExpiresAt,
+      },
+    });
+    const accessToken = await this.sign({ school: user.schoolId, family: familyId }, o.audience, user.id, accessExpiresAt);
+    return {
+      accessToken, accessExpiresAt: accessExpiresAt.toISOString(),
+      refreshToken, refreshExpiresAt: refreshExpiresAt.toISOString(),
+    };
+  }
+
+  /** Reads the account every time, so locking it or ending its logins works at once. */
+  async check(accessToken: string): Promise<Omit<Principal, "scope"> | null> {
+    const claims = await this.read(accessToken, [...SCHOOL_AUDIENCES]);
+    if (!claims?.sub || typeof claims.school !== "string" || typeof claims.family !== "string") return null;
+    const { sub: userId, school: schoolId, family: familyId } = claims;
+    return this.db.inSchool(schoolId, async (tx) => {
+      const live = await tx.refreshToken.findFirst({
+        where: {
+          schoolId, familyId, userId, revokedAt: null,
+          user: { status: "ACTIVE" }, school: { status: { not: "CLOSED" } },
+        },
+        select: { audience: true, user: { select: { role: true } } },
+      });
+      if (!live || live.audience !== claims.aud) return null;
+      return { userId, schoolId, familyId, role: live.user.role, audience: live.audience as Audience };
+    });
+  }
+
+  async refresh(refreshToken: string, ip: string): Promise<Tokens> {
+    const schoolId = tokenSchool(refreshToken);
+    if (!schoolId) throw notLoggedIn();
+    // Errors are thrown after the transaction, so that ending a stolen login is saved.
+    const tokens = await this.db.inSchool(schoolId, async (tx) => {
+      const row = await tx.refreshToken.findFirst({
+        where: { schoolId, tokenHash: hashToken(refreshToken) },
+        include: { user: { select: { status: true } }, school: { select: { status: true } } },
+      });
+      if (!row || row.revokedAt || row.expiresAt <= new Date()) return null;
+      if (row.user.status !== "ACTIVE" || row.school.status === "CLOSED") return null;
+
+      const first = await tx.refreshToken.updateMany({
+        where: { schoolId, id: row.id, usedAt: null, revokedAt: null }, data: { usedAt: new Date() },
+      });
+      if (first.count === 0) {
+        // Read again: another request may have used it a moment ago.
+        const now = await tx.refreshToken.findFirst({ where: { schoolId, id: row.id } });
+        if (!now?.usedAt || now.revokedAt || Date.now() - now.usedAt.getTime() > RETRY_MS) {
+          await tx.refreshToken.updateMany({
+            where: { schoolId, familyId: row.familyId, revokedAt: null }, data: { revokedAt: new Date() },
+          });
+          await writeSecurityEvent(tx, {
+            schoolId, type: "REFRESH_TOKEN_REUSED", success: false, accountId: row.userId, ip,
+          });
+          return null;
+        }
+      }
+      return this.create(tx, { id: row.userId, schoolId }, {
+        audience: row.audience as Audience, device: row.device, familyId: row.familyId,
+      });
+    });
+    if (!tokens) throw notLoggedIn();
+    return tokens;
+  }
+
+  async end(tx: Tx, schoolId: string, which: { familyId: string } | { userId: string }): Promise<void> {
+    await tx.refreshToken.updateMany({ where: { schoolId, ...which, revokedAt: null }, data: { revokedAt: new Date() } });
+  }
+
+  challenge(c: Challenge): Promise<string> {
+    return this.sign({ school: c.schoolId, for: c.audience }, CHALLENGE, c.userId, new Date(Date.now() + 5 * 60_000));
+  }
+
+  async readChallenge(token: string): Promise<Challenge> {
+    const claims = await this.read(token, CHALLENGE);
+    if (!claims?.sub) throw notLoggedIn();
+    return { userId: claims.sub, schoolId: String(claims.school), audience: claims.for as Audience };
+  }
+}
