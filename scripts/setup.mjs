@@ -56,7 +56,10 @@ for (const name of databases) {
     DATABASE_URL: at("DATABASE_URL"),
     PLATFORM_DATABASE_URL: at("PLATFORM_DATABASE_URL"),
   };
-  run(prisma, ["migrate", "deploy"], env);
+  // CLAUDE.md: `migrate deploy` is for CI and servers. The development database uses `migrate dev`,
+  // which needs a real terminal and asks before it changes anything unexpected.
+  const deploy = process.env.CI || name === "lms_test";
+  run(prisma, ["migrate", deploy ? "deploy" : "dev"], env);
   run(tsx, ["scripts/prepare-jobs.ts"], env);
 }
 run(tsx, ["scripts/seed-dev.ts"]);

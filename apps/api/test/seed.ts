@@ -6,10 +6,12 @@ export async function seedSchool(
   db: Database,
   o: { subdomain: string; name: string; ownDomain: string | null; emailDomain: string; passwordHash: string },
 ) {
-  const plan = await db.platform.plan.upsert({
-    where: { code: "SCHOOL" }, update: {},
-    create: { code: "SCHOOL", name: "School", monthlyCents: 6900, maxInstructors: 5, maxActiveStudents: 150, maxBranches: 3 },
+  // Two schools are seeded at the same time, so "create it if it is missing" must be one database step.
+  await db.platform.plan.createMany({
+    data: { code: "SCHOOL", name: "School", monthlyCents: 6900, maxInstructors: 5, maxActiveStudents: 150, maxBranches: 3 },
+    skipDuplicates: true,
   });
+  const plan = await db.platform.plan.findUniqueOrThrow({ where: { code: "SCHOOL" } });
   const { id: schoolId } = await db.platform.school.create({
     data: { name: o.name, subdomain: o.subdomain, ownDomain: o.ownDomain, planId: plan.id }, select: { id: true },
   });
@@ -37,7 +39,7 @@ export async function seedSchool(
     const owner = await user("owner", "OWNER");
     const [i1, i2] = [await instructor("instructor1", perth), await instructor("instructor2", melbourne)];
     return {
-      schoolId, perth, melbourne, owner,
+      schoolId, perth, melbourne, owner, instructor1: i1, instructor2: i2,
       student1: await student("student1", perth, i1),
       student2: await student("student2", perth, i1),
       student3: await student("student3", melbourne, i2),
