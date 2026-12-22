@@ -7,7 +7,7 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/mobile/package.json apps/mobile/
 COPY packages/shared/package.json packages/shared/
-RUN npm ci -w @lms/api -w @lms/shared --include=dev --no-audit --no-fund && npm cache clean --force
+RUN npm ci -w @lms/api -w @lms/shared --include-workspace-root --include=dev --no-audit --no-fund && npm cache clean --force
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 WORKDIR /app/apps/api

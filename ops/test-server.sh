@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # For the automatic tests only: invented secrets, a new database, every container, then the main addresses.
-set -euo pipefail
+set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 [ -z "${CI:-}" ] && { echo "Only for CI: it writes .env" >&2; exit 1; }
 r() { openssl rand -hex 24; }
+# GitHub shows annotations without a login, so the reason for a failure can be read there.
+LOG=$(mktemp); exec > >(tee "$LOG") 2>&1
+report() { docker compose logs --tail 25 --no-color api worker web 2>&1 | cut -c1-220 || true; sleep 1; echo "::error::$(tail -n 60 "$LOG" | tail -c 3500 | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')"; }
+trap report ERR
 mkdir -p secrets; r > secrets/pg_superuser; OWNER=$(r) APP=$(r) PLATFORM=$(r)
 cat > .env <<X
 NODE_ENV=production
@@ -18,7 +22,7 @@ EMAIL_TRANSPORT=provider
 EMAIL_FROM=no-reply@example.test
 X
 export COMPOSE_FILE=ops/docker-compose.yml
-docker compose build --quiet
+docker compose build --progress plain
 docker compose up -d --wait db
 docker compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 lms <<X
 CREATE ROLE lms_owner LOGIN PASSWORD '$OWNER' NOSUPERUSER NOBYPASSRLS;
@@ -28,7 +32,6 @@ ALTER DATABASE lms OWNER TO lms_owner; ALTER SCHEMA public OWNER TO lms_owner; C
 X
 docker compose run --rm migrate
 docker compose up -d
-trap 'docker compose logs --tail 60 api worker web' ERR
 ok() { for _ in $(seq "$2"); do curl -fsS "$1" "${@:3}" > /dev/null 2>&1 && { echo "ok $1"; return; }; sleep 2; done; echo "NOT OK $1"; curl -sS "$1" "${@:3}" | head -c 400; return 1; }
 ok http://127.0.0.1:4300/health 30
 ok http://127.0.0.1:3400/login 30 -H "Host: portal.example.org"
