@@ -8,7 +8,7 @@ LOG=$(mktemp); exec > >(tee "$LOG") 2>&1
 report() {
   trap - ERR; set +eu +o pipefail # the report itself must never stop early
   { echo "FAILED at line $1: $2"; grep -vE "Mapped|RoutesResolver" "$LOG" | tail -n 15; echo "--- services"; sudo journalctl -u lms-api -u lms-worker -u lms-web -n 400 --no-pager -o cat | grep -vE "Mapped|RoutesResolver|InstanceLoader" | tail -n 12; echo "--- nginx"; sudo journalctl -u nginx -n 8 --no-pager -o cat; } 2>&1 | cut -c1-200 > /tmp/why
-  sleep 1; echo "::error::$(tail -c 3500 /tmp/why | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')"
+  sleep 1; echo; echo "::error::$(tail -c 3500 /tmp/why | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')"
   sleep 1; exit 1
 }
 trap 'report $LINENO "$BASH_COMMAND"' ERR
@@ -20,7 +20,7 @@ before=$(sudo sha256sum $APP/.env)
 sudo bash $APP/ops/install.sh # a second time must work, and keep the secrets
 [ "$before" = "$(sudo sha256sum $APP/.env)" ]; [ "$(sudo stat -c '%a %U %G' $APP/.env)" = "640 root lms" ]; echo "ok secrets kept"
 
-ok() { for _ in $(seq "$2"); do curl -fsS "$1" "${@:3}" > /dev/null 2>&1 && { echo "ok $1"; return; }; sleep 2; done; echo "NOT OK $1"; curl -sS "$1" "${@:3}" | head -c 400; return 1; }
+ok() { for _ in $(seq "$2"); do curl -fsS "$1" "${@:3}" > /dev/null 2>&1 && { echo "ok $1"; return; }; sleep 2; done; echo "NOT OK $1"; curl -sS "$1" "${@:3}" | head -c 400 || true; echo " (status $(curl -s -o /dev/null -w '%{http_code}' "$1" "${@:3}" || true))"; return 1; }
 ok http://127.0.0.1:4300/health/worker 60 # its first job comes within a minute
 # Only this server may reach the ports directly
 [ "$(ss -Hltn | awk '$4 ~ /:(3460|4300)$/ {print $4}' | sort | tr '\n' ' ')" = "127.0.0.1:3460 127.0.0.1:4300 " ]; echo "ok ports are private"
