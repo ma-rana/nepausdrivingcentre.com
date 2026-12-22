@@ -37,7 +37,7 @@ export async function startApi() {
   const { boss } = app.get(Jobs);
   const passwordHash = await hashPassword(PASSWORD);
 
-  const file = Number(process.env.VITEST_POOL_ID ?? 1); // files running side by side never share a school
+  const file = Number(process.env.VITEST_WORKER_ID ?? 1); // different for every test file, so files never share a school
   let run = 0;
   let schoolIds: string[] = [];
   const domain = (key: string) => `${key}${file}-${run}.localhost`;

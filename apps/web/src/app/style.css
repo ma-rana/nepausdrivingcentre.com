@@ -37,3 +37,10 @@ fieldset { border: 0; padding: 0; margin: 0 0 1rem; } legend { font-weight: 600;
 .row form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .plain { list-style: none; padding: 0; } .plain li { padding: .5rem 0; border-bottom: 1px solid var(--line); }
 details { margin-bottom: 1rem; } summary { cursor: pointer; font-weight: 600; padding: .5rem 0; }
+.week { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .8rem; margin-top: 1rem; align-items: start; }
+.week .card { margin: 0; padding: .8rem; } .week h2 { font-size: 1rem; }
+.row select { width: auto; margin: 0; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .4rem; margin-top: .4rem; }
+.slots label { margin: 0; padding: .6rem; font-weight: 400; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.slots label:has(:checked) { border-color: var(--main); outline: 1px solid var(--main); }
+input[type=radio] { display: inline; width: auto; margin: 0 .4rem 0 0; }

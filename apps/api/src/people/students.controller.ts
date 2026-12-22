@@ -4,6 +4,7 @@ import {
   StudentList, StudentPlacement, StudentStatus, StudentStatusChange, StudentUpdate,
 } from "@lms/shared";
 import { Allow, Who, type Principal } from "../auth/access";
+import { lockStudent, moveCredit } from "../booking/credits";
 import { Database, type Tx } from "../core/database";
 import { AppError, notFound, parse } from "../core/errors";
 import { writeAudit } from "../core/records";
@@ -128,8 +129,15 @@ export class StudentsController {
     const { branchId, instructorId } = parse(StudentPlacement, body);
     const { schoolId } = who;
     await this.db.inSchool(schoolId, async (tx) => {
+      await lockStudent(tx, schoolId, (await this.find(tx, who, param)).id);
       const s = await this.find(tx, who, param);
-      if (branchId !== s.branchId) await this.activeBranch(tx, schoolId, branchId);
+      if (branchId !== s.branchId) {
+        await this.activeBranch(tx, schoolId, branchId);
+        if (await tx.booking.count({ where: { schoolId, studentId: s.id, status: { in: ["HELD", "CONFIRMED"] }, startsAt: { gt: new Date() } } })) {
+          throw new AppError(409, "HAS_BOOKINGS", "Cancel this student's upcoming lessons first");
+        }
+        await moveCredit(tx, { schoolId, studentId: s.id, branchId: s.branchId }, branchId, who.userId);
+      }
       if (instructorId && instructorId !== s.instructorId) {
         const instructor = await tx.instructor.findFirst({
           where: { schoolId, id: instructorId, branchId, user: { status: "ACTIVE" } }, include: { resources: { where: { active: true } } },

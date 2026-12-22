@@ -46,3 +46,23 @@ export async function seedSchool(
     };
   });
 }
+
+/** Hours, a car, an address and a checked licence for everyone, and two packages in each branch. */
+export async function seedLessons(db: Database, s: Awaited<ReturnType<typeof seedSchool>>, hours = { startTime: "08:00", endTime: "18:00" }) {
+  const { schoolId } = s;
+  return db.inSchool(schoolId, async (tx) => {
+    for (const [instructorId, registration] of [[s.instructor1, "TEST1"], [s.instructor2, "TEST2"]] as const) {
+      await tx.instructorHours.createMany({ data: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ schoolId, instructorId, weekday, ...hours })) });
+      await tx.resource.create({ data: { schoolId, instructorId, name: "Toyota Yaris", registration, transmission: "AUTOMATIC" } });
+    }
+    await tx.student.updateMany({ where: { schoolId }, data: { licenceCheckedAt: new Date(), licenceCheckedById: s.owner, licenceExpiresOn: new Date("2035-01-01") } });
+    const home = async (studentId: string) =>
+      (await tx.address.create({ data: { schoolId, studentId, label: "Home", street: "1 Test St", suburb: "Morley", postcode: "6062" } })).id;
+    const product = async (branchId: string, name: string, priceCents: number, minutes: number | null) => (await tx.product.create({
+      data: { schoolId, branchId, type: minutes ? "PACKAGE" : "SERVICE", name, description: "", priceCents, minutes, needsInstructor: !minutes },
+    })).id;
+    const pack = await product(s.perth, "10 lessons", 50_000, 600);
+    await product(s.melbourne, "10 lessons", 50_000, 600);
+    return { home1: await home(s.student1), home2: await home(s.student2), home3: await home(s.student3), pack, test: await product(s.perth, "Driving test", 30_000, null) };
+  });
+}

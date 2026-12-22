@@ -13,6 +13,10 @@ export const PERMISSIONS = {
   "instructors.manage": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" }, // and their cars
   "branches.manage": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" },
   "licence.check": { STUDENT: "NONE", INSTRUCTOR: "ASSIGNED", OWNER: "ALL" },
+  "bookings.view": { STUDENT: "OWN", INSTRUCTOR: "ASSIGNED", OWNER: "ALL" },
+  "lessons.finish": { STUDENT: "NONE", INSTRUCTOR: "ASSIGNED", OWNER: "ALL" }, // completed, no-show
+  "products.view": { STUDENT: "OWN", INSTRUCTOR: "NONE", OWNER: "ALL" },
+  "credits.view": { STUDENT: "OWN", INSTRUCTOR: "NONE", OWNER: "ALL" },
   "bookings.change": { STUDENT: "OWN", INSTRUCTOR: "ASSIGNED", OWNER: "ALL" }, // instructor needs a reason
   "policy.override": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" },
   "availability.set": { STUDENT: "NONE", INSTRUCTOR: "OWN", OWNER: "ALL" },

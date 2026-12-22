@@ -6,3 +6,5 @@ export * from "./state";
 export * from "./time";
 export * from "./contracts";
 export * from "./people";
+export * from "./slots";
+export * from "./bookings";

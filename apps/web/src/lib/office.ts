@@ -1,6 +1,6 @@
 "use server";
 // The office's forms. Each reads a form, calls the API and shows its answer. The API checks everything.
-import { Created } from "@lms/shared";
+import { branchTimeToUtc, Created, parseAud } from "@lms/shared";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -98,3 +98,52 @@ const car = (f: F) => ({
 export const addCar = async (i: string, _: FormState, f: F) => send("POST", "/vehicles", { ...car(f), instructorId: id(i) });
 export const saveCar = async (c: string, _: FormState, f: F) => send("PUT", `/vehicles/${id(c)}`, car(f));
 export const addCarTimeOff = async (c: string, _: FormState, f: F) => send("POST", `/vehicles/${id(c)}/time-off`, period(f));
+
+// --- Packages ---
+const cents = (f: F) => {
+  try { return parseAud(text(f, "price")); } catch { return null; }
+};
+const product = (f: F, isPackage: boolean) => ({
+  ...texts(f, "name", "description"), priceCents: cents(f), minutes: isPackage ? Number(text(f, "minutes")) : null,
+  expiryDays: text(f, "expiryDays") ? Number(text(f, "expiryDays")) : null, needsInstructor: f.has("needsInstructor"), visible: f.has("visible"),
+});
+const NO_PRICE = { error: "Write the price in dollars, such as 500 or 49.50" };
+export const addProduct = async (_: FormState, f: F) => {
+  const type = text(f, "type");
+  return cents(f) === null ? NO_PRICE : send("POST", "/products", { ...product(f, type === "PACKAGE"), type, branchId: text(f, "branchId") });
+};
+export const saveProduct = async (p: string, isPackage: boolean, _: FormState, f: F) =>
+  cents(f) === null ? NO_PRICE : send("PUT", `/products/${id(p)}`, product(f, isPackage));
+
+// --- Sales and credit ---
+export const sell = async (studentId: string, _: FormState, f: F) => {
+  const [productId, price] = text(f, "product").split(":"); // the price that was on the screen
+  return send("POST", "/payments/manual", { ...texts(f, "id", "method", "paidOn"), studentId, productId, priceCents: Number(price) });
+};
+export const adjustCredit = async (studentId: string, _: FormState, f: F) =>
+  send("POST", "/credits/adjust", { ...texts(f, "id", "reason"), studentId, minutes: Number(text(f, "minutes")) });
+export const payFee = async (fee: string, _: FormState, f: F) => send("POST", `/late-fees/${id(fee)}/pay`, texts(f, "method", "paidOn"));
+export const waiveFee = async (fee: string, _: FormState, f: F) => send("POST", `/late-fees/${id(fee)}/waive`, texts(f, "reason"));
+export const bookTest = async (order: string, timeZone: string, _: FormState, f: F) => {
+  const startsAt = branchTimeToUtc(text(f, "date"), text(f, "time"), timeZone)?.toISOString();
+  if (!startsAt) return { error: "The clock skips this time when daylight saving starts" };
+  return send("POST", `/orders/${id(order)}/booking`, { startsAt, minutes: Number(text(f, "minutes")), testCentre: text(f, "testCentre"), overrideReason: orNull(f, "overrideReason") });
+};
+export const setOrder = async (order: string, status: string, _: FormState, f: F) => send("PUT", `/orders/${id(order)}/status`, { status, reason: orNull(f, "reason") });
+
+// --- Lessons ---
+export const bookLesson = async (studentId: string, pickupId: string | null, _: FormState, f: F) => {
+  const result = await add("/bookings", { studentId, pickupId, startsAt: text(f, "startsAt"), overrideReason: orNull(f, "overrideReason") }, "/bookings");
+  refresh(); // the free times have changed
+  return result;
+};
+/** `expected` is the result shown on the screen. Sick or emergency makes any change free. */
+const changeOf = (f: F, by: string, expected: string) => ({ by, reason: orNull(f, "reason"), excuse: f.has("excuse"), expected: f.has("excuse") ? "FREE" : expected });
+export const moveLesson = async (booking: string, by: string, expected: string, pickupId: string | null, _: FormState, f: F) => {
+  const result = await add(`/bookings/${id(booking)}/move`, { ...changeOf(f, by, expected), pickupId, startsAt: text(f, "startsAt"), overrideReason: orNull(f, "overrideReason") }, "/bookings");
+  refresh();
+  return result;
+};
+export const cancelLesson = async (booking: string, by: string, expected: string, _: FormState, f: F) => send("POST", `/bookings/${id(booking)}/cancel`, changeOf(f, by, expected));
+export const lessonNoShow = async (booking: string) => send("POST", `/bookings/${id(booking)}/no-show`);
+export const lessonDone = async (booking: string, _: FormState, f: F) => send("POST", `/bookings/${id(booking)}/complete`, { lostMinutes: Number(text(f, "lostMinutes") || 0) });

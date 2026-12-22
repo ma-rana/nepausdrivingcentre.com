@@ -1,6 +1,8 @@
 import { Module, type DynamicModule } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { AccessGuard } from "./auth/access";
+import { BookingsController } from "./booking/bookings.controller";
+import { Bookings } from "./booking/bookings.service";
 import { AuthController } from "./auth/auth.controller";
 import { AuthService } from "./auth/auth.service";
 import { Sessions } from "./auth/sessions";
@@ -17,6 +19,7 @@ import { InstructorsController } from "./people/instructors.controller";
 import { StudentsController } from "./people/students.controller";
 import { SchoolController } from "./school/school.controller";
 import { Schools } from "./school/schools";
+import { ShopController } from "./shop/shop.controller";
 
 // Every constructor uses @Inject(Name). The fast TypeScript runners do not produce the type
 // information Nest would otherwise need, and an explicit name works everywhere.
@@ -25,12 +28,12 @@ export class AppModule {
   static with(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController],
+      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController, BookingsController, ShopController],
       providers: [
         { provide: ENV, useValue: env },
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
-        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, ExpiryWarnings,
+        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, ExpiryWarnings, Bookings,
       ],
     };
   }

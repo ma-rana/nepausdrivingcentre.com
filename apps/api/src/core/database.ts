@@ -25,7 +25,9 @@ export class Database implements OnModuleDestroy {
   constructor(@Inject(ENV) env: Env) {
     // Always UTC, whatever the server's own setting is.
     const connect = (connectionString: string, max: number) =>
-      new PrismaClient({ adapter: new PrismaPg({ connectionString, max, options: "-c timezone=UTC" }) });
+      new PrismaClient({ adapter: new PrismaPg({ connectionString, max, options: "-c timezone=UTC" }),
+        // Bookings for one instructor wait for each other, so a busy moment needs some patience.
+        transactionOptions: { maxWait: 10_000, timeout: 10_000 } });
     this.school = connect(env.DATABASE_URL, 10);
     this.platform = connect(env.PLATFORM_DATABASE_URL, 3);
   }

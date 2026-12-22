@@ -2,7 +2,7 @@
 import { loadEnv } from "../src/env";
 import { Database } from "../src/core/database";
 import { hashPassword } from "../src/auth/secrets";
-import { seedSchool } from "../test/seed";
+import { seedLessons, seedSchool } from "../test/seed";
 
 const env = loadEnv();
 if (env.NODE_ENV === "production" || !["127.0.0.1", "localhost"].includes(new URL(env.DATABASE_URL).hostname)) {
@@ -16,7 +16,8 @@ for (const [subdomain, name, ownDomain] of [
   ["demo", "Demo Driving School", "demo.localhost"],
 ] as const) {
   if (await db.platform.school.findUnique({ where: { subdomain }, select: { id: true } })) continue;
-  await seedSchool(db, { subdomain, name, ownDomain, emailDomain: `${subdomain}.example`, passwordHash });
+  const school = await seedSchool(db, { subdomain, name, ownDomain, emailDomain: `${subdomain}.example`, passwordHash });
+  await seedLessons(db, school);
 }
 await db.onModuleDestroy();
 console.log(`Test schools:

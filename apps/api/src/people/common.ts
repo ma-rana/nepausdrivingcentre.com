@@ -4,6 +4,7 @@ import type { Principal } from "../auth/access";
 import type { Tx } from "../core/database";
 import { AppError, notFound } from "../core/errors";
 import type { Prisma } from "../generated/prisma/client";
+import { loadSettings } from "../school/settings";
 
 export const day = (d: Date) => d.toISOString().slice(0, 10);
 export const toDate = (d: string) => new Date(`${d}T00:00:00Z`);
@@ -71,14 +72,8 @@ export async function requireOpen(tx: Tx, schoolId: string): Promise<void> {
   if (status === "LIMITED") throw new AppError(409, "SCHOOL_LIMITED", "New students cannot be added right now");
 }
 
-const STUDENTS_PER_INSTRUCTOR = 15;
-
-/** The branch's own value first, then the school's, then the starting value. */
-export async function studentsPerInstructor(tx: Tx, schoolId: string, branchId: string): Promise<number> {
-  const rows = await tx.setting.findMany({ where: { schoolId, name: "studentsPerInstructor", scope: { in: [branchId, "SCHOOL"] } } });
-  const row = rows.find((r) => r.scope === branchId) ?? rows[0];
-  return z.number().int().min(0).safeParse(row?.value).data ?? STUDENTS_PER_INSTRUCTOR;
-}
+export const studentsPerInstructor = async (tx: Tx, schoolId: string, branchId: string): Promise<number> =>
+  (await loadSettings(tx, schoolId, branchId)).studentsPerInstructor;
 
 /** Checks that an instructor can take `extra` more active students, and holds the place. */
 export async function requireInstructorRoom(tx: Tx, schoolId: string, instructorId: string, extra: number): Promise<void> {
