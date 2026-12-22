@@ -63,6 +63,7 @@ describe("every endpoint", () => {
     "PUT /vehicles/:id": [[ids.car], { name: "X", registration: "X", transmission: "AUTOMATIC", active: false, registrationExpiresOn: null, insuranceExpiresOn: null }],
     "POST /vehicles/:id/time-off": [[ids.car], period],
     "GET /branches/:id": [[a.perth]], "PUT /branches/:id": [[a.perth], { name: "X", city: "X", phone: "", email: "", address: "" }], "POST /branches/:id/active": [[a.perth], { active: false }],
+    "PUT /branches/:id/website": [[a.perth], { hours: [], areas: [] }],
     "POST /branches/:id/learner-rules": [[a.perth], { effectiveFrom: "2031-01-01", logBookWording: "x", requiredHours: 1, nightHours: 1, underAge: 25 }],
     "GET /branches/:id/learner-rules": [[a.perth]],
     "PUT /products/:id": [[x.pack], { name: "X", description: "", priceCents: 1, minutes: 60, expiryDays: null, needsInstructor: false, visible: true }],

@@ -6,6 +6,9 @@ const WHAT: Record<string, string> = {
   "booking.approved": "Confirmed a lesson", "booking.released": "Lesson not confirmed", "booking.time_retaken": "Another student took a late-cancelled time",
   "payment.recorded": "Recorded a payment", "credit.adjusted": "Corrected credit", "late_fee.paid": "Late fee paid", "late_fee.waived": "Late fee not charged", "product.added": "Added a package or service",
   "product.changed": "Changed a package or service", "settings.changed": "Changed settings", "policy.published": "Published a policy", "order.booked": "Reserved a driving test", "order.status": "Changed an order", "student.registered": "Registered",
+  "payment.refunded": "Paid money back", "payment.card": "Card payment", "payment.mismatch": "Card payment does not match", "business.changed": "Changed business details", "cards.connected": "Connected Stripe", "cards.switched": "Switched card payments",
+  "data.exported": "Downloaded records", "announcement.sent": "Sent an announcement", "website.changed": "Changed the website", "website.team": "Changed the team on the website", "support.allowed": "Allowed an admin to see names", "support.ended": "Stopped an admin from seeing names", "support.viewed": "An admin looked at a person",
+  "account.lock": "Locked an account", "account.unlock": "Unlocked an account", "account.end_logins": "Ended a person's logins", "account.force_reset": "Asked for a new password",
 };
 const PAGE: Record<string, string> = { student: "/students/", booking: "/bookings/", instructor: "/instructors/", branch: "/branches/" };
 const words = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._]/g, " ").toLowerCase();
@@ -22,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   return (
     <>
       <h1>Activity</h1>
-      <p>Every change, by whom. Nothing here can be edited or deleted.</p>
+      <p>Every change, by whom. Nothing here can be edited or deleted. <a href="/support">Help from an admin</a></p>
       {items.length === 0 ? <p>Nothing here yet.</p> : (
         <div className="card table"><table>
           <thead><tr><th>When (Perth)</th><th>Who</th><th>What</th><th>Details</th></tr></thead>

@@ -22,11 +22,11 @@ export async function writeAudit(tx: Tx, { actor, ...entry }: AuditEntry): Promi
 
 export type SecurityEventType =
   | "LOGIN" | "LOGIN_FAILED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_FAILED" | "TWO_STEP_SET_UP"
-  | "BACKUP_CODE_USED" | "PASSWORD_RESET" | "REFRESH_TOKEN_REUSED" | "LOGOUT_ALL" | "ACCOUNT_DELETED";
+  | "BACKUP_CODE_USED" | "PASSWORD_RESET" | "REFRESH_TOKEN_REUSED" | "LOGOUT_ALL" | "ACCOUNT_DELETED" | "EXPORT";
 
 export async function writeSecurityEvent(
   tx: Tx,
-  event: { schoolId: string; type: SecurityEventType; success: boolean; accountId?: string; ip?: string; device?: string },
+  event: { schoolId: string; type: SecurityEventType; success: boolean; accountId?: string; ip?: string; device?: string; detail?: Prisma.InputJsonObject },
 ): Promise<void> {
   await tx.securityEvent.create({ data: event });
 }

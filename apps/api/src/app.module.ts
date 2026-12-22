@@ -29,6 +29,11 @@ import { Sketches } from "./progress/sketches";
 import { SettingsController } from "./school/settings.controller";
 import { SchoolController } from "./school/school.controller";
 import { Schools } from "./school/schools";
+import { AdminAuth } from "./admin/admin-auth";
+import { AdminController } from "./admin/admin.controller";
+import { Alerts } from "./admin/alerts";
+import { OfficeController } from "./school/office.controller";
+import { Reports } from "./school/reports";
 import { Cards } from "./shop/cards";
 import { PaymentsController } from "./shop/payments.controller";
 import { ShopController } from "./shop/shop.controller";
@@ -40,12 +45,12 @@ export class AppModule {
   static with(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController, BookingsController, ShopController, MessagesController, SettingsController, ChecklistController, ContentController, ProgressController, PaymentsController],
+      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController, BookingsController, ShopController, MessagesController, SettingsController, ChecklistController, ContentController, ProgressController, PaymentsController, OfficeController, AdminController],
       providers: [
         { provide: ENV, useValue: env },
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
-        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, Push, LessonMessages, ExpiryWarnings, Bookings, Holds, Deletion, Sketches, Cards,
+        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, Push, LessonMessages, ExpiryWarnings, Bookings, Holds, Deletion, Sketches, Cards, AdminAuth, Alerts, Reports,
       ],
     };
   }

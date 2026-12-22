@@ -13,3 +13,5 @@ export * from "./bookings";
 export * from "./checklist";
 export * from "./progress";
 export * from "./payments";
+export * from "./office";
+export * from "./admin";

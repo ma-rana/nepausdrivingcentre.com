@@ -13,6 +13,7 @@ export const LIMITS = {
   emailAddress: { max: 20, ms: 60 * MINUTE },
   bookings: { max: 30, ms: 60 * MINUTE }, // books, moves and asks by one student
   checkout: { max: 20, ms: 60 * MINUTE },
+  announce: { max: 5, ms: 24 * 60 * MINUTE },
   register: { max: 10, ms: 60 * MINUTE },
 } as const;
 

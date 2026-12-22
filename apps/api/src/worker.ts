@@ -9,6 +9,7 @@ import { LessonMessages } from "./booking/messages";
 import { Jobs, type EmailJob, type NotificationJob, type ReceiptJob, type RefundJob, type ReminderJob } from "./jobs/jobs";
 import { Mailer } from "./jobs/mailer";
 import { Push } from "./jobs/push";
+import { Alerts } from "./admin/alerts";
 import { Cards } from "./shop/cards";
 import { ExpiryWarnings } from "./people/expiry";
 
@@ -42,6 +43,8 @@ await boss.work<RefundJob>("refund", async (jobs) => {
 });
 await boss.schedule("compare", "30 20 * * *"); // before the office opens
 await boss.work("compare", () => app.get(Cards).compare());
+await boss.schedule("alerts", "*/10 * * * *");
+await boss.work("alerts", () => app.get(Alerts).run());
 await boss.schedule("expiry", "0 22 * * *"); // early morning in both cities
 await boss.work("expiry", () => app.get(ExpiryWarnings).run());
 await boss.schedule("holds", "* * * * *");

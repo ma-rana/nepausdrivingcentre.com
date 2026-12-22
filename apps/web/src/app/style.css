@@ -32,7 +32,7 @@ input[type=checkbox] { display: inline; width: auto; margin: 0 .5rem 0 0; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; align-items: start; }
 .cols .card { margin: 0; min-width: 0; }
 fieldset { border: 0; padding: 0; margin: 0 0 1rem; } legend { font-weight: 600; padding: 0; }
-.times { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; } .times input { width: 8rem; }
+.times { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; } .times input { width: 7rem; padding: .6rem .4rem; }
 .row { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; }
 .row form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .plain { list-style: none; padding: 0; } .plain li { padding: .5rem 0; border-bottom: 1px solid var(--line); }
@@ -45,4 +45,5 @@ details { margin-bottom: 1rem; } summary { cursor: pointer; font-weight: 600; pa
 .slots label:has(:checked) { border-color: var(--main); outline: 1px solid var(--main); }
 input[type=radio] { display: inline; width: auto; margin: 0 .4rem 0 0; }
 
+.row input { width: auto; flex: 1 1 14rem; margin: 0; }
 .pre { white-space: pre-wrap; overflow-wrap: anywhere; } a[aria-current] { font-weight: 700; text-decoration: none; }

@@ -6,6 +6,7 @@ import { Reflector } from "@nestjs/core";
 import { scopeFor, type Audience, type Permission, type SchoolRole, type Scope } from "@lms/shared";
 import type { Request } from "express";
 import { AppError, notAllowed, notLoggedIn } from "../core/errors";
+import { AdminAuth, type AdminPrincipal } from "../admin/admin-auth";
 import { Sessions } from "./sessions";
 
 export interface Principal {
@@ -20,10 +21,12 @@ export interface Principal {
   scope: Scope;
 }
 
-type Rule = { kind: "public" } | { kind: "loggedIn" } | { kind: "allow"; permission: Permission };
+type Rule = { kind: "public" } | { kind: "loggedIn" } | { kind: "admin" } | { kind: "allow"; permission: Permission };
 export const RULE = "access-rule";
 export const Public = () => SetMetadata(RULE, { kind: "public" } satisfies Rule);
 export const LoggedIn = () => SetMetadata(RULE, { kind: "loggedIn" } satisfies Rule);
+/** The security portal. Its logins open nothing else, and no other login opens it. */
+export const AdminOnly = () => SetMetadata(RULE, { kind: "admin" } satisfies Rule);
 export const Allow = (permission: Permission) => SetMetadata(RULE, { kind: "allow", permission } satisfies Rule);
 
 export const Who = createParamDecorator((_: unknown, ctx: ExecutionContext): Principal => {
@@ -32,11 +35,18 @@ export const Who = createParamDecorator((_: unknown, ctx: ExecutionContext): Pri
   return principal;
 });
 
+export const WhichAdmin = createParamDecorator((_: unknown, ctx: ExecutionContext): AdminPrincipal => {
+  const { admin } = ctx.switchToHttp().getRequest<Request & { admin?: AdminPrincipal }>();
+  if (!admin) throw notLoggedIn();
+  return admin;
+});
+
 @Injectable()
 export class AccessGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(Sessions) private readonly sessions: Sessions,
+    @Inject(AdminAuth) private readonly admins: AdminAuth,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -44,8 +54,14 @@ export class AccessGuard implements CanActivate {
     if (!rule) throw new AppError(403, "NOT_ALLOWED", "This endpoint has no access rule");
     if (rule.kind === "public") return true;
 
-    const req = ctx.switchToHttp().getRequest<Request & { principal?: Principal }>();
+    const req = ctx.switchToHttp().getRequest<Request & { principal?: Principal; admin?: AdminPrincipal }>();
     const token = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
+    if (rule.kind === "admin") {
+      const admin = token ? await this.admins.check(token) : null;
+      if (!admin) throw notLoggedIn();
+      req.admin = admin;
+      return true;
+    }
     const session = token ? await this.sessions.check(token) : null;
     if (!session) throw notLoggedIn();
 

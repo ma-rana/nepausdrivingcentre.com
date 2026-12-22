@@ -127,6 +127,15 @@ export const addProduct = async (_: FormState, f: F) => {
 export const saveProduct = async (p: string, isPackage: boolean, _: FormState, f: F) =>
   cents(f) === null ? NO_PRICE : send("PUT", `/products/${id(p)}`, product(f, isPackage));
 
+// --- Announcements, website and help ---
+export const announce = async (_: FormState, f: F) => send("POST", "/announcements", { ...texts(f, "id", "title", "body"), branchId: orNull(f, "branchId") });
+export const saveWebsite = async (b: string, _: FormState, f: F) => send("PUT", `/branches/${id(b)}/website`, {
+  hours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, open: text(f, `open${weekday}`), close: text(f, `close${weekday}`) })).filter((d) => d.open || d.close), areas: lines(f, "areas"),
+});
+export const saveWebsiteTeam = async (_: FormState, f: F) => send("PUT", "/website/team", { instructorIds: f.getAll("team").map(String) });
+export const allowSupport = async (_: FormState, f: F) => send("POST", "/support", { ...texts(f, "adminId", "reason"), hours: Number(text(f, "hours")) });
+export const endSupport = async (s: string) => send("POST", "/support/end", { id: id(s) });
+
 // --- Business details, cards and refunds ---
 export const saveBusiness = async (_: FormState, f: F) => send("PUT", "/business", { ...texts(f, "abn", "invoicePrefix"), gstRegisteredFrom: orNull(f, "gstRegisteredFrom") });
 export const switchCards = async (on: boolean) => send("PUT", "/cards", { on });

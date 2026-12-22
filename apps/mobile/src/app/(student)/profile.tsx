@@ -29,7 +29,7 @@ export default function Profile() {
           onPress={() => run(async () => { await api(Created, "POST", `/students/${me.recordId}/addresses`, f); setF(EMPTY); await again(); })} />
       </Card>
       <Button quiet label="School policies" onPress={() => router.push("/policies")} />
-      <MessagesCard />
+      <MessagesCard student />
       <Button quiet label="Delete my account" onPress={() => router.push("/delete-account")} />
       <Button quiet label="Log out" onPress={() => logout()} />
       <Button quiet label="Log out on all phones" onPress={() => run(() => logout(true))} />

@@ -75,7 +75,7 @@ export class Mailer {
     await this.db.inSchool(schoolId, (tx) => tx.notification.updateMany({ where: { schoolId, id: n.id }, data: { sentAt: new Date() } }));
   }
 
-  private async deliver(message: Message): Promise<void> {
+  async deliver(message: Message): Promise<void> {
     if (this.env.EMAIL_TRANSPORT === "console") {
       this.sent.push(message);
       if (this.env.NODE_ENV === "development") {
