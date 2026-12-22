@@ -2,7 +2,7 @@
 //   npm run create-school -w @lms/api -- --name "..." --subdomain nadc --domain example.com --owner-name "..." --owner-email x@example.com
 // The owner adds the branches, prices and people in the portal.
 import { parseArgs } from "node:util";
-import { PLANS, RESERVED_SUBDOMAINS } from "@lms/shared";
+import { PLANS, RESERVED_SUBDOMAINS, startingChecklist } from "@lms/shared";
 import { NestFactory } from "@nestjs/core";
 import { z } from "zod";
 import { AppModule } from "../src/app.module";
@@ -28,6 +28,7 @@ const { id: schoolId } = await db.platform.school.create({
 });
 await db.inSchool(schoolId, async (tx) => {
   const owner = await tx.user.create({ data: { schoolId, role: "OWNER", name: o["owner-name"], email: o["owner-email"], passwordHash: "!" } });
+  await tx.checklistItem.createMany({ data: startingChecklist(schoolId) });
   await writeAudit(tx, { schoolId, actor: { type: "SYSTEM" }, action: "school.created", recordType: "school", recordId: schoolId, after: { plan: o.plan } });
   await jobs.sendEmail(tx, { schoolId, userId: owner.id, template: "INVITE" });
 });

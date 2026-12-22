@@ -36,6 +36,9 @@ export const addLearnerRule = async (b: string, _: FormState, f: F) => send("POS
   requiredHours: Number(text(f, "requiredHours")), nightHours: Number(text(f, "nightHours")), underAge: Number(text(f, "underAge")),
 });
 
+// --- Checklist ---
+export const answerChecklist = async (item: string, status: string, _: FormState, f: F) => send("POST", `/checklist/${id(item)}/status`, { status, note: text(f, "note") });
+
 // --- Students ---
 const student = (f: F) => ({
   ...texts(f, "name", "phone", "transmission", "emergencyName", "emergencyPhone", "guardianName", "guardianPhone", "officeNotes"),

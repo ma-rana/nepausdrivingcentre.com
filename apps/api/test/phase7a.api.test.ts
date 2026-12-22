@@ -67,12 +67,13 @@ describe("every endpoint", () => {
     "GET /branches/:id/learner-rules": [[a.perth]],
     "PUT /products/:id": [[x.pack], { name: "X", description: "", priceCents: 1, minutes: 60, expiryDays: null, needsInstructor: false, visible: true }],
     "POST /orders/:id/booking": [[ids.order], day], "PUT /orders/:id/status": [[ids.order], { status: "CANCELLED", reason }],
+    "POST /checklist/:id/status": [[ids.item], { status: "DONE" }],
     "POST /late-fees/:id/pay": [[ids.fee], { method: "CASH", paidOn: today() }], "POST /late-fees/:id/waive": [[ids.fee], { reason }],
     "GET /bookings/:id": [[ids.booking]], "GET /bookings/:id/change-preview": [[ids.booking]],
     "POST /bookings/:id/cancel": [[ids.booking], { expected: "FREE", by: "SCHOOL", reason }], "POST /bookings/:id/move": [[ids.booking], { expected: "FREE", by: "SCHOOL", reason, startsAt: at(6, "10:00") }],
     "POST /bookings/:id/approve": [[ids.booking], {}], "POST /bookings/:id/no-show": [[ids.booking], {}], "POST /bookings/:id/complete": [[ids.booking], {}],
   });
-  const ids = { car: "", order: "", fee: "", booking: "" };
+  const ids = { car: "", order: "", fee: "", booking: "", item: "" };
   it("another school's records do not exist, even with a correct request, and stay as they were", async () => {
     await sell(); await call("POST", "/payments/manual", sale(a.student1, { productId: x.test, priceCents: 30_000 }));
     ids.booking = (await book(at(4, "09:00"))).body.id;
@@ -80,12 +81,13 @@ describe("every endpoint", () => {
       const { schoolId } = a;
       ids.car = (await tx.resource.findFirstOrThrow({ where: { schoolId, instructorId: a.instructor1 } })).id;
       ids.order = (await tx.purchase.findFirstOrThrow({ where: { schoolId, type: "SERVICE" } })).id;
+      ids.item = (await tx.checklistItem.create({ data: { schoolId, side: "TOP_SOLVES", title: "x", position: 0, status: "READY_TO_CHECK" } })).id;
       ids.fee = (await tx.lateFee.create({ data: { schoolId, bookingId: ids.booking, amountCents: 2500 } })).id;
     });
     const picture = () => inA(async (tx) => JSON.stringify([
       await tx.student.findMany(), await tx.user.findMany(), await tx.instructor.findMany(), await tx.resource.findMany(), await tx.branch.findMany(), await tx.product.findMany(), await tx.purchase.findMany(),
       await tx.payment.findMany(), await tx.lateFee.findMany(), await tx.booking.findMany(), await tx.creditEntry.findMany(), await tx.address.findMany(), await tx.timeOff.findMany(), await tx.instructorHours.findMany(),
-      await tx.auditLog.findMany(), await tx.learnerRule.findMany(),
+      await tx.auditLog.findMany(), await tx.learnerRule.findMany(), await tx.checklistItem.findMany(),
     ], (_, v) => v));
     const before = await picture(), { ownerLogin } = await import("./harness"), thief = (await ownerLogin(api, "b")).accessToken, list = BODY();
     for (const r of routes().filter((r) => r.path.includes(":"))) {

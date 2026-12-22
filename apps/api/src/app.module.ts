@@ -22,6 +22,7 @@ import { ExpiryWarnings } from "./people/expiry";
 import { InstructorsController } from "./people/instructors.controller";
 import { StudentsController } from "./people/students.controller";
 import { Holds } from "./booking/holds";
+import { ChecklistController } from "./school/checklist.controller";
 import { SettingsController } from "./school/settings.controller";
 import { SchoolController } from "./school/school.controller";
 import { Schools } from "./school/schools";
@@ -34,7 +35,7 @@ export class AppModule {
   static with(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController, BookingsController, ShopController, MessagesController, SettingsController],
+      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController, BookingsController, ShopController, MessagesController, SettingsController, ChecklistController],
       providers: [
         { provide: ENV, useValue: env },
         { provide: APP_GUARD, useClass: AccessGuard },

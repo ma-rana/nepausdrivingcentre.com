@@ -1,4 +1,4 @@
-import { Overview } from "@lms/shared";
+import { ChecklistView, Overview } from "@lms/shared";
 import { get, me } from "../../../lib/api";
 import { showDate, showTime } from "../../../lib/fields";
 
@@ -6,11 +6,13 @@ const USAGE = { INSTRUCTORS: "Instructors", ACTIVE_STUDENTS: "Active students", 
 const KIND = { INSTRUCTOR_LICENCE: "Instructor licence", CAR_REGISTRATION: "Car registration", CAR_INSURANCE: "Car insurance" } as const;
 
 export default async function Page() {
-  const [{ name }, o] = await Promise.all([me(), get(Overview, "/overview")]);
+  const [{ name }, o, list] = await Promise.all([me(), get(Overview, "/overview"), get(ChecklistView, "/checklist")]);
+  const toCheck = list.items.filter((i) => i.side === "TOP_SOLVES" && i.status === "READY_TO_CHECK").length;
   return (
     <>
       <h1>Welcome, {name}</h1>
       {o.waitingForApproval > 0 && <p className="notice"><a href="/students?status=PENDING">{o.waitingForApproval} waiting for approval</a></p>}
+      {toCheck > 0 && <p className="notice"><a href="/checklist">{toCheck} {toCheck === 1 ? "part" : "parts"} of the project ready for you to check</a></p>}
       {o.lessonsWaiting.length > 0 && <section className="card"><h2>Lessons to confirm</h2><ul className="plain">{o.lessonsWaiting.map((l) => (
         <li key={l.id}><a href={`/bookings/${l.id}`}>{showTime(l.startsAt, l.timeZone)}</a>: {l.student}</li>
       ))}</ul></section>}

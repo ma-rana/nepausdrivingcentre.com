@@ -10,3 +10,4 @@ export * from "./people";
 export * from "./settings";
 export * from "./slots";
 export * from "./bookings";
+export * from "./checklist";

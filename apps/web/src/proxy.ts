@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS, REFRESH, tokenCookies } from "./lib/cookies";
 import { surfaceFor } from "./surface";
 
-const TREES = ["/owner", "/admin", "/account"];
+const TREES = ["/owner", "/admin"];
 
 /** New tokens, "ended" when the login is over, or null when the API cannot be reached. */
 async function renew(refreshToken: string, ip: string): Promise<Tokens | "ended" | null> {

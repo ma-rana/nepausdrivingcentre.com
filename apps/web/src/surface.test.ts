@@ -7,7 +7,7 @@ it("opens the right portal for each address", () => {
   expect(tree("portal.nepausdrivingcentre.com")).toBe("/owner");
   expect(tree("admin.nepausdrivingcentre.com:443")).toBe("/admin");
   expect(surfaceFor("admin.topsolves.com", "topsolves.com")).toMatchObject({ tree: "/admin", school: "all" });
-  expect(surfaceFor("NADC.topsolves.com", "topsolves.com")).toMatchObject({ tree: "/account", subdomain: "nadc" });
+  expect(surfaceFor("NADC.topsolves.com", "topsolves.com")).toMatchObject({ tree: "/owner", subdomain: "nadc" });
 });
 
 it("opens nothing for unknown or reserved addresses", () => {
