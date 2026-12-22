@@ -64,7 +64,7 @@ If a request conflicts with one of these, stop and say so.
 - Files `kebab-case.ts`, tests `<name>.test.ts`. Money fields end in `Cents`, credit in `minutes`.
 
 ## Commands
-`npm run setup` (first time, or after a new migration), `npm run dev`, `npm test`, `npm run typecheck`.
+`npm run setup` (first time, or after a new migration), `npm run dev`, `npm run dev:phone` (with the app), `npm test`, `npm run typecheck`.
 In API classes always write `@Inject(Name)` in constructors: the runners produce no type information.
 Every endpoint needs `@Public()`, `@LoggedIn()` or `@Allow(permission)`, and its query must use `who.scope`.
 

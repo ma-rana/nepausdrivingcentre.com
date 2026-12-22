@@ -58,7 +58,9 @@ export const AvailabilityQuery = z.strictObject({
   override: z.enum(["1"]).optional(),
 });
 export const Availability = z.object({
-  timeZone: z.string(), minutes: z.number(), days: z.array(z.object({ date: DateOnly, times: z.array(instant) })),
+  timeZone: z.string(), minutes: z.number(),
+  policy: z.object({ freeHours: z.number(), freeLateChanges: z.number(), lateChoice: z.enum(["USE_SESSION", "CHARGE_FEE", "NOTHING"]), lateFeeCents: z.number().nullable() }),
+  days: z.array(z.object({ date: DateOnly, times: z.array(instant) })),
 });
 export const BookingInput = z.strictObject({
   studentId: z.uuid(), startsAt: instant, pickupId: z.uuid().nullable().default(null),
@@ -83,7 +85,7 @@ export const CancelInput = z.strictObject(change);
 export const MoveInput = z.strictObject({ ...change, startsAt: instant, pickupId: z.uuid().nullable().default(null), overrideReason: reason.nullable().default(null) });
 export const CompleteInput = z.strictObject({ lostMinutes: z.number().int().min(0).max(480).default(0) });
 
-export const CalendarQuery = z.strictObject({ from: DateOnly, days: z.coerce.number().int().min(1).max(7).default(7), instructorId: z.uuid().optional() });
+export const CalendarQuery = z.strictObject({ from: DateOnly.optional(), days: z.coerce.number().int().min(1).max(7).default(7), instructorId: z.uuid().optional() });
 export const BookingView = z.object({
   id: z.uuid(), type: z.enum(["LESSON", "TEST"]), status: z.enum(["HELD", "CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW", "RELEASED"]),
   startsAt: instant, endsAt: instant, date: DateOnly, timeZone: z.string(), branch: z.string(),
@@ -93,3 +95,5 @@ export const BookingView = z.object({
 });
 export type BookingView = z.infer<typeof BookingView>;
 export const BookingList = z.object({ items: z.array(BookingView) });
+/** `today` is on the branch's clock, so the app never uses the phone's. */
+export const Calendar = BookingList.extend({ from: DateOnly, today: DateOnly });

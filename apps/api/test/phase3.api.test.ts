@@ -134,6 +134,13 @@ describe("booking", () => {
     await sell(); const { body } = await book(at(3, "09:00")), day = addDays(today(), 3);
     await call("PUT", `/instructors/${a.instructor1}/days/${day}`, { ranges: [] });
     expect((await call("GET", `/bookings/${body.id}`)).body.status).toBe("CONFIRMED");
+    const affected = async (token = owner) => call("GET", `/instructors/${a.instructor1}/affected-lessons`, undefined, token);
+    expect((await affected()).body.items.map((l: any) => l.id)).toEqual([body.id]);
+    expect((await affected(await as("instructor2"))).status).toBe(404);
+    expect((await affected(student)).status).toBe(403);
+    await call("PUT", `/instructors/${a.instructor1}/days/${day}`, { ranges: null });
+    expect((await affected()).body.items).toEqual([]);
+    await call("PUT", `/instructors/${a.instructor1}/days/${day}`, { ranges: [] });
     expect((await call("GET", `/availability?studentId=${a.student1}&from=${day}&days=1`)).body.days[0].times).toEqual([]);
   });
 });
@@ -171,6 +178,6 @@ describe("who may do what", () => {
     await sell(); const teacher = await as("instructor1");
     expect((await book(at(3, "09:00"), { token: teacher })).body.code).toBe("REASON_NEEDED");
     expect((await book(at(3, "09:00"), { token: teacher, more: { reason: "Asked in the car" } })).status).toBe(201);
-    expect((await call("GET", `/bookings?from=${today()}`, undefined, teacher)).body.items).toHaveLength(1);
+    expect((await call("GET", "/bookings", undefined, teacher)).body).toMatchObject({ from: today(), today: today(), items: [{ status: "CONFIRMED" }] });
   });
 });

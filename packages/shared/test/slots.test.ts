@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, branchTimeToUtc, checkSlot, freeTimes, weekdayOf, type Diary } from "../src";
+import { addDays, branchTimeToUtc, checkSlot, freeTimes, policyText, weekdayOf, type Diary } from "../src";
 
 const zone = "Australia/Melbourne";
 const at = (date: string, time: string) => branchTimeToUtc(date, time, zone)!.getTime();
@@ -61,5 +61,14 @@ describe("free times", () => {
   it("knows weekdays and adds days on the calendar", () => {
     expect([weekdayOf("2027-03-07"), weekdayOf("2027-03-08")]).toEqual([7, 1]);
     expect(addDays("2027-02-28", 1)).toBe("2027-03-01");
+  });
+});
+
+describe("the policy in words", () => {
+  const p = { freeHours: 24, freeLateChanges: 1, lateChoice: "USE_SESSION", lateFeeCents: null } as const;
+  it("says what a late change costs", () => {
+    expect(policyText(p)).toBe("Change or cancel for free until 24 hours before the lesson. Your first late change is free. After that, a late change uses the session, unless another student takes the time.");
+    expect(policyText({ ...p, freeLateChanges: 0, lateChoice: "CHARGE_FEE", lateFeeCents: 2500 })).toBe("Change or cancel for free until 24 hours before the lesson. A late change costs A$25.00, unless another student takes the time.");
+    expect(policyText({ ...p, lateChoice: "CHARGE_FEE" })).toContain("uses the session"); // no fee set yet
   });
 });

@@ -13,6 +13,7 @@ GoogleService-Info.plist
 apps/api/src/generated/
 .next/
 .expo/
+expo-env.d.ts
 dist/
 next-env.d.ts
 *.tsbuildinfo

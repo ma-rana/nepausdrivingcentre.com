@@ -1,0 +1,61 @@
+import { BookingView, ChangeOutcomeView, Ok } from "@lms/shared";
+import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { Linking } from "react-native";
+import { api, get, Refused } from "../../lib/api";
+import { outcomeText } from "../../lib/outcome";
+import { useMe } from "../../lib/session";
+import { showTime, showWhen, STATUS } from "../../lib/show";
+import { Button, Card, Input, Loading, Screen, T, useAction, useLoad } from "../../lib/ui";
+
+export default function Lesson() {
+  const { id } = useLocalSearchParams<{ id: string }>(), me = useMe(), student = me.role === "STUDENT";
+  const { run, problem } = useAction(), [asking, setAsking] = useState(false), [reason, setReason] = useState(""), [lost, setLost] = useState("");
+  const { data, error, again } = useLoad(async () => {
+    const lesson = await get(BookingView, `/bookings/${id}`);
+    const waiting = lesson.status === "CONFIRMED" && lesson.type === "LESSON" && Date.parse(lesson.startsAt) > Date.now();
+    return { lesson, outcome: waiting ? await get(ChangeOutcomeView, `/bookings/${id}/change-preview`) : null };
+  }, [id]);
+  if (!data) return <Loading error={error} again={again} />;
+  const { lesson: l, outcome } = data, started = Date.parse(l.startsAt) <= Date.now();
+  const after = (path: string, body: object) => run(async () => { await api(Ok, "POST", `/bookings/${id}/${path}`, body); await again(); });
+  const cancel = () => run(async () => {
+    try {
+      await api(Ok, "POST", `/bookings/${id}/cancel`, { expected: outcome!.kind, reason: reason.trim() || null });
+      setAsking(false);
+    } catch (e) {
+      if (e instanceof Refused && e.code === "POLICY_RESULT_CHANGED") await again(); // show the new result and ask again
+      throw e;
+    }
+    await again();
+  });
+  return (
+    <Screen refresh={again}>
+      <T kind="title">{showWhen(l)}</T>
+      <Card title={STATUS[l.status]}>
+        <T>{l.type === "TEST" ? "Driving test" : "Lesson"} until {showTime(l.endsAt, l.timeZone)}, {l.branch} time</T>
+        <T>{student ? `With ${l.instructor.name}` : l.student.name}, {l.car}</T>
+        {l.pickup && <T>Pick up: {l.pickup}</T>}
+        {!student && l.pickup && <Button quiet label="Open the map" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.pickup!)}`)} />}
+        {l.status === "CANCELLED" && <T kind="soft">Cancelled by the {l.cancelledBy === "STUDENT" ? "student" : "school"}{l.cancelReason ? `: ${l.cancelReason}` : ""}</T>}
+      </Card>
+      {problem}
+      {outcome && <Card title="Change this lesson">
+        <T>{student ? outcomeText(outcome) : "A change by you is always free for the student."}</T>
+        <Button label="Move it" onPress={() => router.push(`/lesson/move?id=${l.id}`)} />
+        {asking ? (
+          <>
+            {!student && <Input label="Reason" value={reason} onChangeText={setReason} maxLength={300} />}
+            <Button label="Yes, cancel the lesson" onPress={cancel} disabled={!student && !reason.trim()} /><Button quiet label="Keep the lesson" onPress={() => setAsking(false)} />
+          </>
+        ) : <Button quiet label="Cancel it" onPress={() => setAsking(true)} />}
+      </Card>}
+      {l.status === "CONFIRMED" && l.type === "TEST" && <Card><T>To change a driving test, call the school.</T></Card>}
+      {!student && started && l.status === "CONFIRMED" && l.type === "LESSON" && <Card title="After the lesson">
+        <Input label="Minutes lost because you were late" value={lost} onChangeText={setLost} keyboardType="number-pad" placeholder="0" hint="They go back to the student" />
+        <Button label="The lesson is done" onPress={() => after("complete", { lostMinutes: Number(lost || 0) })} />
+        <Button quiet label="The student did not come" onPress={() => after("no-show", {})} />
+      </Card>}
+    </Screen>
+  );
+}

@@ -20,5 +20,6 @@ jobs:
       - run: npm ci
       - run: npm run setup
       - run: npm run build -w @lms/web
+      - run: npm run build -w @lms/mobile
       - run: npm run typecheck
       - run: npm test

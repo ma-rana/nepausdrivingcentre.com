@@ -40,7 +40,7 @@ export const OVERRIDABLE: ReadonlySet<SlotProblem> = new Set(["OUTSIDE_AREA", "T
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const meets = (a: Span, list: readonly Span[]) => list.some((b) => a.from < b.to && b.from < a.to);
 
-function workingSpans(d: Diary, date: string): Span[] {
+export function workingSpans(d: Pick<Diary, "hours" | "timeZone">, date: string): Span[] {
   return (d.hours.get(date) ?? []).flatMap(({ startTime, endTime }) => {
     const from = branchTimeToUtc(date, startTime, d.timeZone), to = branchTimeToUtc(date, endTime, d.timeZone);
     return from && to ? [{ from: from.getTime(), to: to.getTime() }] : [];

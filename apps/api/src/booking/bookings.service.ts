@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
-  addDays, assertTransition, BOOKING_TRANSITIONS, branchToday, changeOutcome, checkSlot, freeTimes, ORDER_TRANSITIONS,
+  addDays, assertTransition, BOOKING_TRANSITIONS, branchToday, changeOutcome, checkSlot, freeTimes, ORDER_TRANSITIONS, workingSpans,
   type BookingInput, type BookingStatus, type CancelInput, type ChangeOutcome, type MoveInput, type OrderBooking, type SlotProblem,
 } from "@lms/shared";
 import type { z } from "zod";
@@ -10,10 +10,10 @@ import { AppError, notAllowed, notFound } from "../core/errors";
 import { writeAudit } from "../core/records";
 import type { Prisma } from "../generated/prisma/client";
 import { Jobs } from "../jobs/jobs";
-import { actor, idFrom, studentReach } from "../people/common";
+import { actor, idFrom, instructorReach, studentReach } from "../people/common";
 import { loadSettings, policyOf, StoredPolicy } from "../school/settings";
 import { giveBack, lockStudent, spend } from "./credits";
-import { loadDiary, times } from "./diary";
+import { loadDiary, times, workingHours } from "./diary";
 
 const PROBLEM: Record<SlotProblem, string> = {
   IN_PAST: "This time has passed", STUDENT_LICENCE: "The learner licence is not valid on that day",
@@ -52,9 +52,27 @@ export class Bookings {
       const minutes = q.minutes ?? diary.settings.lessonMinutes;
       const override = !!q.override && who.role === "OWNER";
       return {
-        timeZone, minutes,
+        timeZone, minutes, policy: policyOf(diary.settings),
         days: [...diary.hours.keys()].map((date) => ({ date, times: freeTimes(diary, date, minutes, override).map((t) => new Date(t).toISOString()) })),
       };
+    });
+  }
+
+  /** Booked lessons that no longer fit the instructor's hours. They stay until someone moves them. */
+  async affected(who: Principal, param: string): Promise<string[]> {
+    return this.db.inSchool(who.schoolId, async (tx) => {
+      const { schoolId } = who;
+      const instructor = await tx.instructor.findFirst({ where: { AND: [instructorReach(who), { id: idFrom(param) }] }, include: { branch: true } });
+      if (!instructor) throw notFound();
+      const { timeZone } = instructor.branch;
+      const lessons = await tx.booking.findMany({ where: { schoolId, instructorId: instructor.id, status: "CONFIRMED", startsAt: { gt: new Date() } }, orderBy: { startsAt: "asc" }, take: 500 });
+      const hours = await workingHours(tx, schoolId, instructor.id, [...new Set(lessons.map((l) => branchToday(timeZone, l.startsAt)))]);
+      const away = await tx.timeOff.findMany({ where: { schoolId, endsAt: { gt: new Date() }, OR: [{ instructorId: instructor.id }, { resource: { instructorId: instructor.id } }] } });
+      return lessons.filter((l) => {
+        const [from, to] = [l.startsAt.getTime(), l.endsAt.getTime()];
+        const fits = workingSpans({ hours, timeZone }, branchToday(timeZone, l.startsAt)).some((w) => w.from <= from && to <= w.to);
+        return !fits || away.some((t) => (t.instructorId || t.resourceId === l.resourceId) && t.startsAt < l.endsAt && t.endsAt > l.startsAt);
+      }).map((l) => l.id);
     });
   }
 

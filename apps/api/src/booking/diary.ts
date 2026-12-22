@@ -8,6 +8,17 @@ import { loadSettings, type Settings } from "../school/settings";
 const span = (from: Date, to: Date): Span => ({ from: from.getTime(), to: to.getTime() });
 export interface LoadedDiary extends Diary { settings: Settings; instructorId: string; branchId: string; schoolId: string; studentId: string }
 
+/** The one-day hours for a date if there are any, otherwise the weekly hours. */
+export async function workingHours(tx: Tx, schoolId: string, instructorId: string, dates: string[]) {
+  const weekly = await tx.instructorHours.findMany({ where: { schoolId, instructorId }, orderBy: { startTime: "asc" } });
+  const special = await tx.instructorDay.findMany({ where: { schoolId, instructorId, date: { in: dates.map(toDate) } }, orderBy: { startTime: "asc" } });
+  return new Map(dates.map((date) => {
+    const rows = special.filter((s) => day(s.date) === date);
+    const ranges = rows.length ? rows : weekly.filter((h) => h.weekday === weekdayOf(date));
+    return [date, ranges.flatMap(({ startTime, endTime }) => (startTime && endTime ? [{ startTime, endTime }] : []))];
+  }));
+}
+
 export async function loadDiary(
   tx: Tx, schoolId: string, studentId: string,
   o: { from: string; to: string; pickupId?: string | null; movingId?: string; isNew: boolean },
@@ -40,8 +51,6 @@ export async function loadDiary(
   const others = o.movingId ? { id: { not: o.movingId } } : {};
 
   const settings = await loadSettings(tx, schoolId, branch.id);
-  const weekly = await tx.instructorHours.findMany({ where: { schoolId, instructorId: instructor.id }, orderBy: { startTime: "asc" } });
-  const special = await tx.instructorDay.findMany({ where: { schoolId, instructorId: instructor.id, date: { gte: toDate(o.from), lte: toDate(o.to) } }, orderBy: { startTime: "asc" } });
   const cars = await tx.resource.findMany({
     where: { schoolId, instructorId: instructor.id, active: true, transmission: student.transmission }, include: { timeOffs: { where: during } }, orderBy: { id: "asc" },
   });
@@ -62,11 +71,7 @@ export async function loadDiary(
   }
   return {
     schoolId, studentId, instructorId: instructor.id, branchId: branch.id, now: now.getTime(), timeZone: branch.timeZone, settings, inArea, upcoming, lessonsOn,
-    hours: new Map(dates.map((date) => {
-      const rows = special.filter((s) => day(s.date) === date);
-      const ranges = rows.length ? rows : weekly.filter((h) => h.weekday === weekdayOf(date));
-      return [date, ranges.flatMap(({ startTime, endTime }) => (startTime && endTime ? [{ startTime, endTime }] : []))];
-    })),
+    hours: await workingHours(tx, schoolId, instructor.id, dates),
     instructorAway: away.map((t) => span(t.startsAt, t.endsAt)),
     instructorBusy: booked.filter((b) => b.instructorId === instructor.id).map((b) => span(b.blockedFrom, b.blockedTo)),
     studentBusy: booked.filter((b) => b.studentId === studentId).map((b) => span(b.startsAt, b.endsAt)),

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from "@nestjs/common";
 import {
-  addDays, Availability, AvailabilityQuery, BookingInput, BookingList, BookingView, branchToday, CalendarQuery, CancelInput, ChangeOutcomeView,
+  addDays, Availability, AvailabilityQuery, BookingInput, BookingList, BookingView, branchToday, Calendar, CalendarQuery, CancelInput, ChangeOutcomeView,
   CompleteInput, Created, MoveInput, Ok, PreviewQuery,
 } from "@lms/shared";
 import { Allow, Who, type Principal } from "../auth/access";
@@ -34,16 +34,28 @@ export class BookingsController {
   /** The calendar: at most one week, in each branch's own dates. */
   @Allow("bookings.view") @Get("bookings")
   async calendar(@Who() who: Principal, @Query() query: unknown) {
-    const { from, days, instructorId } = parse(CalendarQuery, query);
+    const { from: asked, days, instructorId } = parse(CalendarQuery, query);
+    const { schoolId, userId } = who;
+    const branch = await this.db.inSchool(schoolId, (tx) => tx.branch.findFirst({
+      where: { schoolId, ...(who.role === "OWNER" ? {} : { OR: [{ students: { some: { userId } } }, { instructors: { some: { userId } } }] }) }, orderBy: { id: "asc" },
+    }));
+    const today = branchToday(branch?.timeZone ?? "Australia/Perth"), from = asked ?? today;
     const last = addDays(from, days - 1);
-    const rows = await this.db.inSchool(who.schoolId, (tx) => tx.booking.findMany({
+    const rows = await this.db.inSchool(schoolId, (tx) => tx.booking.findMany({
       where: {
         AND: [bookingReach(who), instructorId ? { instructorId } : {}],
         status: { in: ["HELD", "CONFIRMED", "COMPLETED", "NO_SHOW"] }, startsAt: { gte: toDate(addDays(from, -1)), lt: toDate(addDays(last, 2)) },
       },
       include, orderBy: { startsAt: "asc" },
     }));
-    return BookingList.parse({ items: rows.map(show).filter((b) => b.date >= from && b.date <= last) });
+    return Calendar.parse({ from, today, items: rows.map(show).filter((b) => b.date >= from && b.date <= last) });
+  }
+
+  @Allow("availability.set") @Get("instructors/:id/affected-lessons")
+  async affected(@Who() who: Principal, @Param("id") param: string) {
+    const ids = await this.bookings.affected(who, param);
+    const rows = await this.db.inSchool(who.schoolId, (tx) => tx.booking.findMany({ where: { schoolId: who.schoolId, id: { in: ids } }, include, orderBy: { startsAt: "asc" } }));
+    return BookingList.parse({ items: rows.map(show) });
   }
 
   /** The latest 50 lessons, newest first. */

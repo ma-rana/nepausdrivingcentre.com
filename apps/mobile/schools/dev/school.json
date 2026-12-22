@@ -1,0 +1,11 @@
+{
+  "school": { "host": "portal.nepaus.localhost" },
+  "name": "Driving school (test)",
+  "slug": "lms-dev",
+  "scheme": "lmsdev",
+  "iosBundleId": "com.topsolves.lms.dev",
+  "androidPackage": "com.topsolves.lms.dev",
+  "apiUrl": "auto",
+  "design": "classic",
+  "colours": { "primary": "#1f4fbf", "onPrimary": "#ffffff", "primaryDark": "#8fb0ff", "onPrimaryDark": "#10203f" }
+}

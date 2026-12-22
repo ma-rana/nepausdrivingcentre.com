@@ -1,6 +1,8 @@
 // The approved cancellation policy (docs/BOOKING_RULES.md) as one pure function. The API applies it;
 // the app calls the same function to show the result BEFORE the student confirms.
 
+import { formatAud } from "./money";
+
 export type LateChoice = "USE_SESSION" | "CHARGE_FEE" | "NOTHING";
 
 export interface CancellationPolicy {
@@ -25,6 +27,15 @@ export interface ChangeOutcome {
   returnCredit: boolean;
   feeCents: number;
   countsAsLate: boolean;
+}
+
+/** The policy in plain words, shown before a student books. */
+export function policyText(p: CancellationPolicy): string {
+  const late = p.lateChoice === "NOTHING" ? "Later changes are free too."
+    : p.lateChoice === "CHARGE_FEE" && p.lateFeeCents ? `After that, a late change costs ${formatAud(p.lateFeeCents)}, unless another student takes the time.`
+    : "After that, a late change uses the session, unless another student takes the time.";
+  const first = p.freeLateChanges === 0 ? "" : p.freeLateChanges === 1 ? " Your first late change is free." : ` Your first ${p.freeLateChanges} late changes are free.`;
+  return `Change or cancel for free until ${p.freeHours} hours before the lesson.${first} ${first ? late : late.replace("After that, a", "A")}`;
 }
 
 const HOUR = 3_600_000;
