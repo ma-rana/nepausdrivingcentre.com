@@ -23,3 +23,11 @@ jobs:
       - run: npm run build -w @lms/mobile
       - run: npm run typecheck
       - run: npm test
+  # Builds the real images and starts everything the way the server does.
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { COMPOSE_FILE: ops/docker-compose.yml }
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ops/test-server.sh

@@ -5,6 +5,7 @@ import {
 } from "@lms/shared";
 import { Allow, Who, type Principal } from "../auth/access";
 import { Database } from "../core/database";
+import { RateLimit } from "../core/rate-limit";
 import { notFound, parse } from "../core/errors";
 import type { Prisma } from "../generated/prisma/client";
 import { idFrom, studentReach, toDate } from "../people/common";
@@ -24,7 +25,13 @@ const show = (b: Prisma.BookingGetPayload<{ include: typeof include }>) => ({
 
 @Controller()
 export class BookingsController {
-  constructor(@Inject(Database) private readonly db: Database, @Inject(Bookings) private readonly bookings: Bookings) {}
+  constructor(@Inject(Database) private readonly db: Database, @Inject(Bookings) private readonly bookings: Bookings,
+    @Inject(RateLimit) private readonly limits: RateLimit) {}
+
+  /** Stops one login from filling and emptying the calendar all day. */
+  private async limit(who: Principal) {
+    if (who.role === "STUDENT") await this.limits.hit("bookings", who.schoolId, who.userId);
+  }
 
   @Allow("bookings.change") @Get("availability")
   async availability(@Who() who: Principal, @Query() query: unknown) {
@@ -78,6 +85,7 @@ export class BookingsController {
 
   @Allow("bookings.change") @Post("bookings")
   async book(@Who() who: Principal, @Body() body: unknown) {
+    await this.limit(who);
     return Created.parse({ id: await this.bookings.book(who, parse(BookingInput, body)) });
   }
 
@@ -88,6 +96,7 @@ export class BookingsController {
 
   @Allow("bookings.change") @Post("bookings/:id/move")
   async move(@Who() who: Principal, @Param("id") id: string, @Body() body: unknown) {
+    await this.limit(who);
     return Created.parse({ id: await this.bookings.move(who, id, parse(MoveInput, body)) });
   }
 

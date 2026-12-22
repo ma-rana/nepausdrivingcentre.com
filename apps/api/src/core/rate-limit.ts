@@ -11,6 +11,7 @@ export const LIMITS = {
   twoStep: { max: 5, ms: 15 * MINUTE },
   email: { max: 3, ms: 60 * MINUTE }, // reset and verification messages for one person
   emailAddress: { max: 20, ms: 60 * MINUTE },
+  bookings: { max: 30, ms: 60 * MINUTE }, // books, moves and asks by one student
   register: { max: 10, ms: 60 * MINUTE },
 } as const;
 

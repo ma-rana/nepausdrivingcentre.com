@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# For the automatic tests only: invented secrets, a new database, every container, then the main addresses.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ -z "${CI:-}" ] && { echo "Only for CI: it writes .env" >&2; exit 1; }
+r() { openssl rand -hex 24; }
+mkdir -p secrets; r > secrets/pg_superuser; OWNER=$(r) APP=$(r) PLATFORM=$(r)
+cat > .env <<X
+NODE_ENV=production
+DATABASE_URL=postgresql://lms_app:$APP@db:5432/lms
+PLATFORM_DATABASE_URL=postgresql://lms_platform:$PLATFORM@db:5432/lms
+MIGRATE_DATABASE_URL=postgresql://lms_owner:$OWNER@db:5432/lms
+PLATFORM_DOMAIN=example.test
+ACCESS_TOKEN_SECRET=$(r)
+TOTP_ENCRYPTION_KEY=$(openssl rand -base64 32)
+WEB_TO_API_SECRET=$(r)
+EMAIL_TRANSPORT=provider
+EMAIL_FROM=no-reply@example.test
+X
+export COMPOSE_FILE=ops/docker-compose.yml
+docker compose build --quiet
+docker compose up -d --wait db
+docker compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 lms <<X
+CREATE ROLE lms_owner LOGIN PASSWORD '$OWNER' NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE lms_app LOGIN PASSWORD '$APP' NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE lms_platform LOGIN PASSWORD '$PLATFORM' NOSUPERUSER NOBYPASSRLS;
+ALTER DATABASE lms OWNER TO lms_owner; ALTER SCHEMA public OWNER TO lms_owner; CREATE EXTENSION IF NOT EXISTS btree_gist;
+X
+docker compose run --rm migrate
+docker compose up -d
+trap 'docker compose logs --tail 60 api worker web' ERR
+ok() { for _ in $(seq "$2"); do curl -fsS "$1" "${@:3}" > /dev/null 2>&1 && { echo "ok $1"; return; }; sleep 2; done; echo "NOT OK $1"; curl -sS "$1" "${@:3}" | head -c 400; return 1; }
+ok http://127.0.0.1:4300/health 30
+ok http://127.0.0.1:3400/login 30 -H "Host: portal.example.org"
+ok http://127.0.0.1:4300/health/worker 60 # its first job comes within a minute
+docker compose exec -T db pg_dump -U postgres -Fc lms > /tmp/lms.dump && test -s /tmp/lms.dump

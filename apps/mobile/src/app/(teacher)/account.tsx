@@ -7,6 +7,7 @@ export default function AccountScreen() {
   return (
     <Screen>
       <Card title={me.name}><T>{me.email}</T><T kind="soft">{me.school.name}</T></Card>
+      <Card><T kind="soft">To close your account or correct your details, ask the school.</T></Card>
       {problem}
       <MessagesCard />
       <Button quiet label="Log out" onPress={() => logout()} />

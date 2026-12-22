@@ -262,6 +262,24 @@ export class Bookings {
     if (count !== 1) throw new AppError(409, "STATUS_NOT_POSSIBLE", "This has already been changed. Please look again.");
   }
 
+  /** The student leaves: every lesson that is still ahead ends, for free. The student must be locked. */
+  async endAll(tx: Tx, who: Principal, studentId: string): Promise<void> {
+    const { schoolId } = who;
+    const ahead = await tx.booking.findMany({ where: { schoolId, studentId, status: { in: ["HELD", "CONFIRMED"] }, startsAt: { gt: new Date() } }, include: { branch: true } });
+    for (const b of ahead) {
+      if (b.status === "HELD") { await this.release(tx, who, b, null, null); continue; }
+      await this.setStatus(tx, b, "CANCELLED", { cancelledAt: new Date(), cancelledBy: "STUDENT" });
+      await giveBack(tx, b, who.userId);
+      if (b.purchaseId && b.type === "TEST") {
+        const order = await tx.purchase.findFirstOrThrow({ where: { schoolId, id: b.purchaseId } });
+        this.allowed(ORDER_TRANSITIONS, order.orderStatus, "CANCELLED");
+        await tx.purchase.updateMany({ where: { schoolId, id: order.id }, data: { orderStatus: "CANCELLED" } });
+      }
+      await this.messages.cancelled(tx, b, b.branch.timeZone, "STUDENT");
+      await writeAudit(tx, { schoolId, actor: actor(who), action: "booking.cancelled", recordType: "booking", recordId: b.id, before: { status: "CONFIRMED" }, after: { status: "CANCELLED", accountDeleted: true } });
+    }
+  }
+
   /** Ends a lesson that was never confirmed. It is always free. `message` is null when the student did it. */
   private async release(tx: Tx, who: Principal | null, booking: Loaded, reason: string | null, message: string | null): Promise<void> {
     const { schoolId } = booking;

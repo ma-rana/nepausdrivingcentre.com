@@ -30,6 +30,7 @@ export default function Profile() {
       </Card>
       <Button quiet label="School policies" onPress={() => router.push("/policies")} />
       <MessagesCard />
+      <Button quiet label="Delete my account" onPress={() => router.push("/delete-account")} />
       <Button quiet label="Log out" onPress={() => logout()} />
       <Button quiet label="Log out on all phones" onPress={() => run(() => logout(true))} />
     </Screen>

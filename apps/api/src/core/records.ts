@@ -22,7 +22,7 @@ export async function writeAudit(tx: Tx, { actor, ...entry }: AuditEntry): Promi
 
 export type SecurityEventType =
   | "LOGIN" | "LOGIN_FAILED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_FAILED" | "TWO_STEP_SET_UP"
-  | "BACKUP_CODE_USED" | "PASSWORD_RESET" | "REFRESH_TOKEN_REUSED" | "LOGOUT_ALL";
+  | "BACKUP_CODE_USED" | "PASSWORD_RESET" | "REFRESH_TOKEN_REUSED" | "LOGOUT_ALL" | "ACCOUNT_DELETED";
 
 export async function writeSecurityEvent(
   tx: Tx,

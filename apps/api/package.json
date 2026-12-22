@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "dev:worker": "tsx watch src/worker.ts",
+    "create-school": "tsx scripts/create-school.ts",
     "db:generate": "prisma generate",
     "db:deploy": "prisma migrate deploy"
   },

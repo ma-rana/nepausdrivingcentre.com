@@ -80,7 +80,7 @@ describe("every endpoint", () => {
     }
     expect(missing).toEqual([]);
     expect(open.sort()).toEqual([
-      "forgot", "health", "login", "publicSchool", "refresh", "register", "resend", "reset",
+      "forgot", "health", "healthWorker", "login", "publicSchool", "refresh", "register", "resend", "reset",
       "twoStep", "twoStepConfirm", "twoStepSetup", "verifyEmail",
     ]);
   });

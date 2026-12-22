@@ -17,6 +17,7 @@ import { Mailer } from "./jobs/mailer";
 import { Push } from "./jobs/push";
 import { MessagesController } from "./people/messages.controller";
 import { BranchesController } from "./people/branches.controller";
+import { Deletion } from "./people/deletion";
 import { ExpiryWarnings } from "./people/expiry";
 import { InstructorsController } from "./people/instructors.controller";
 import { StudentsController } from "./people/students.controller";
@@ -38,7 +39,7 @@ export class AppModule {
         { provide: ENV, useValue: env },
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
-        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, Push, LessonMessages, ExpiryWarnings, Bookings, Holds,
+        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, Push, LessonMessages, ExpiryWarnings, Bookings, Holds, Deletion,
       ],
     };
   }

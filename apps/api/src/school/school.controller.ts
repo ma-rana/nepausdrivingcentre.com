@@ -19,6 +19,16 @@ export class SchoolController {
     return { ok: true };
   }
 
+  /** For the outside watcher: the worker runs a small job every minute. */
+  @Public() @Get("health/worker")
+  async healthWorker() {
+    const [row] = await this.db.withoutSchool.$queryRaw<{ recent: boolean; failed: number }[]>`
+      SELECT coalesce(max(completed_on) FILTER (WHERE name = 'holds' AND state = 'completed') > now() - interval '5 minutes', false) AS recent,
+             (count(*) FILTER (WHERE state = 'failed' AND completed_on > now() - interval '1 day'))::int AS failed FROM pgboss.job`;
+    if (!row?.recent) throw new AppError(503, "WORKER_DOWN", "The worker has not run for 5 minutes");
+    return { ok: true, failedJobs: row.failed };
+  }
+
   /** For the registration form. */
   @Public() @Get("schools/public")
   async publicSchool(@Query() query: unknown) {

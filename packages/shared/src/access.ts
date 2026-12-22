@@ -45,3 +45,10 @@ export const RESERVED_SUBDOMAINS: ReadonlySet<string> = new Set([
   "monitor", "security", "audits",
   "driving", "cleaning", "restaurants", "hotels",
 ]);
+
+/** The first values of a plan. After that the database counts, so a price can change for new schools only. */
+export const PLANS = {
+  SOLO: { name: "Solo", monthlyCents: 3900, maxInstructors: 1, maxActiveStudents: 30, maxBranches: 1 },
+  SCHOOL: { name: "School", monthlyCents: 6900, maxInstructors: 5, maxActiveStudents: 150, maxBranches: 3 },
+  LARGE: { name: "Large", monthlyCents: 11900, maxInstructors: 20, maxActiveStudents: 600, maxBranches: 10 },
+} as const;

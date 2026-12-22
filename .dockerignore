@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+.local
+.git
+.env
+secrets
+**/.next
+**/dist
+**/.expo
+apps/mobile/src
+apps/mobile/schools
+apps/api/src/generated

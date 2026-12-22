@@ -22,7 +22,7 @@ function Screens() {
         <Stack.Screen name="(teacher)" options={{ headerShown: false }} /><Stack.Screen name="student/[id]" options={{ title: "Student" }} />
       </Stack.Protected>
       <Stack.Protected guard={role !== null} redirectTo={home}>
-        <Stack.Screen name="lesson/[id]" options={{ title: "Lesson" }} /><Stack.Screen name="messages" options={{ title: "Messages" }} /><Stack.Screen name="policies" options={{ title: "Policies" }} /><Stack.Screen name="lesson/move" options={{ title: "Move the lesson" }} />
+        <Stack.Screen name="lesson/[id]" options={{ title: "Lesson" }} /><Stack.Screen name="messages" options={{ title: "Messages" }} /><Stack.Screen name="delete-account" options={{ title: "Delete my account" }} /><Stack.Screen name="policies" options={{ title: "Policies" }} /><Stack.Screen name="lesson/move" options={{ title: "Move the lesson" }} />
       </Stack.Protected>
     </Stack>
     </>

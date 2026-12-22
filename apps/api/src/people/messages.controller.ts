@@ -1,14 +1,25 @@
-import { Body, Controller, Get, HttpCode, Inject, Post } from "@nestjs/common";
-import { NotificationList, PushTokenInput } from "@lms/shared";
+import { Body, Controller, Get, HttpCode, Inject, Ip, Post } from "@nestjs/common";
+import { DeletionInput, DeletionPreview, NotificationList, PushTokenInput } from "@lms/shared";
 import { LoggedIn, Who, type Principal } from "../auth/access";
 import { lessonOf } from "../booking/messages";
 import { Database } from "../core/database";
+import { Deletion } from "./deletion";
 import { AppError, parse } from "../core/errors";
 
 /** A person's own messages and phones. Nobody can reach another person's. */
 @Controller("me")
 export class MessagesController {
-  constructor(@Inject(Database) private readonly db: Database) {}
+  constructor(@Inject(Database) private readonly db: Database, @Inject(Deletion) private readonly deletion: Deletion) {}
+
+  @LoggedIn() @Get("deletion")
+  async beforeDeleting(@Who() who: Principal) {
+    return DeletionPreview.parse(await this.deletion.preview(who));
+  }
+  @LoggedIn() @Post("deletion") @HttpCode(200)
+  async deleteAccount(@Who() who: Principal, @Body() body: unknown, @Ip() ip: string) {
+    await this.deletion.run(who, parse(DeletionInput, body).password, ip);
+    return { ok: true };
+  }
 
   /** The app sends this after each start. A phone belongs to the last person who logged in on it. */
   @LoggedIn() @Post("push-tokens") @HttpCode(200)
