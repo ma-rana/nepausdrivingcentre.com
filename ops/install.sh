@@ -72,7 +72,7 @@ as_lms npm ci -w @lms/api -w @lms/web -w @lms/shared --include-workspace-root --
 (cd apps/web && as_lms npx next build)
 (cd apps/api && as_lms npx prisma migrate deploy && as_lms bash -c 'set -a; . ../../.env; exec node --import tsx scripts/prepare-jobs.ts')
 
-service() { # name, folder, memory, command
+service() { # name, folder, memory, command, one more setting
   cat > "/etc/systemd/system/lms-$1.service" <<X
 [Unit]
 Description=Driving school system: $1
@@ -83,6 +83,7 @@ Wants=network-online.target
 User=lms
 WorkingDirectory=$APP/apps/$2
 EnvironmentFile=$APP/.env
+${5:-}
 ExecStart=$NODE $4
 Restart=always
 RestartSec=3
@@ -100,7 +101,9 @@ X
 }
 service api api 768M "--import tsx src/main.ts"
 service worker api 768M "--import tsx src/worker.ts"
-service web web 768M "../../node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3460"
+# "localhost" and not 127.0.0.1: otherwise Next.js behind HTTPS takes its own pages for another website (error 500).
+# The option makes localhost mean 127.0.0.1, where Nginx looks.
+service web web 768M "../../node_modules/next/dist/bin/next start -H localhost -p 3460" "Environment=NODE_OPTIONS=--dns-result-order=ipv4first"
 systemctl daemon-reload
 systemctl enable --quiet lms-api lms-worker lms-web
 systemctl restart lms-api lms-worker lms-web
