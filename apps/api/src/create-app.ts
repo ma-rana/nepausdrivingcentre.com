@@ -8,6 +8,7 @@ import type { Env } from "./env";
 
 export async function createApp(env: Env, options: { quiet?: boolean } = {}) {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.with(env), {
+    rawBody: true, // Stripe signs the exact bytes
     logger: options.quiet ? false : ["log", "warn", "error"],
   });
   app.disable("x-powered-by");

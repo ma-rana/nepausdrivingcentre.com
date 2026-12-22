@@ -1,8 +1,9 @@
-import { Account, BookingList, BranchList, InstructorList, ProductList, Progress, STUDENT_TRANSITIONS, StudentDetail, type StudentStatus } from "@lms/shared";
+import { Account, BookingList, BranchList, InstructorList, PaymentList, ProductList, Progress, STUDENT_TRANSITIONS, StudentDetail, type StudentStatus } from "@lms/shared";
 import { get } from "../../../../../lib/api";
 import { AccountCards, Lessons } from "../../../../../lib/lessons";
 import { Field, Select, showDate, STATUS, StudentFields } from "../../../../../lib/fields";
 import { ProgressCard } from "../../../../../lib/progress";
+import { PaymentsCard } from "../../../../../lib/payments";
 import { Form } from "../../../../../lib/forms";
 import { addAddress, checkLicence, placeStudent, removeAddress, saveStudent, setStudentStatus } from "../../../../../lib/office";
 
@@ -10,10 +11,10 @@ const BUTTON: Record<StudentStatus, string> = { PENDING: "", ACTIVE: "Make activ
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [s, branches, instructors, account, lessons, products, progress] = await Promise.all([
+  const [s, branches, instructors, account, lessons, products, progress, payments] = await Promise.all([
     get(StudentDetail, `/students/${encodeURIComponent(id)}`), get(BranchList, "/branches"), get(InstructorList, "/instructors"),
     get(Account, `/students/${encodeURIComponent(id)}/account`), get(BookingList, `/students/${encodeURIComponent(id)}/bookings`), get(ProductList, "/products"),
-    get(Progress, `/students/${encodeURIComponent(id)}/progress`),
+    get(Progress, `/students/${encodeURIComponent(id)}/progress`), get(PaymentList, `/students/${encodeURIComponent(id)}/payments`),
   ]);
   return (
     <>
@@ -24,6 +25,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </section>
       <ProgressCard progress={progress} />
       <AccountCards studentId={s.id} account={account} products={products.items.filter((p) => p.branchId === s.branch.id && p.visible)} />
+      <PaymentsCard studentId={s.id} items={payments.items} />
+      <br />
       <div className="cols">
         <section className="card"><h2>Status</h2>
           {s.status === "PENDING" && !s.licenceCheckedAt && <p>Check the learner licence, then approve.</p>}

@@ -17,7 +17,7 @@ function Screens() {
     <Stack screenOptions={{ headerStyle: { backgroundColor: c.card }, headerTintColor: c.ink, contentStyle: { backgroundColor: c.page }, headerBackButtonDisplayMode: "minimal" }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Protected guard={role === null} redirectTo={home}><Stack.Screen name="(auth)" options={{ headerShown: false }} /></Stack.Protected>
-      <Stack.Protected guard={role === "STUDENT"} redirectTo={home}><Stack.Screen name="(student)" options={{ headerShown: false }} /></Stack.Protected>
+      <Stack.Protected guard={role === "STUDENT"} redirectTo={home}><Stack.Screen name="(student)" options={{ headerShown: false }} /><Stack.Screen name="payments" options={{ title: "Buy and payments" }} /></Stack.Protected>
       <Stack.Protected guard={role === "INSTRUCTOR"} redirectTo={home}>
         <Stack.Screen name="(teacher)" options={{ headerShown: false }} /><Stack.Screen name="student/[id]" options={{ title: "Student" }} /><Stack.Screen name="teach/[id]" options={{ title: "Teach the lesson" }} /><Stack.Screen name="check-cards" options={{ title: "Check lesson cards" }} />
       </Stack.Protected>

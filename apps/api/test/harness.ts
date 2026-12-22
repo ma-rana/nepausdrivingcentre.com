@@ -22,7 +22,7 @@ const testDb = (url: string | undefined) => {
 };
 
 export const env = readEnv({
-  ...process.env, NODE_ENV: "test", EMAIL_TRANSPORT: "console", FILES_DIR: fileURLToPath(new URL("../../../.local/test-files", import.meta.url)),
+  ...process.env, NODE_ENV: "test", EMAIL_TRANSPORT: "console", STRIPE_SECRET_KEY: "sk_test_never_used", STRIPE_WEBHOOK_SECRET: "whsec_only_for_tests", FILES_DIR: fileURLToPath(new URL("../../../.local/test-files", import.meta.url)),
   DATABASE_URL: testDb(process.env.DATABASE_URL), PLATFORM_DATABASE_URL: testDb(process.env.PLATFORM_DATABASE_URL),
 });
 export const PASSWORD = "correct-horse-battery";

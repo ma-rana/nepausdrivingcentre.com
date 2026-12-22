@@ -5,18 +5,19 @@ import {
 } from "@lms/shared";
 import { Allow, Who, type Principal } from "../auth/access";
 import { Bookings } from "../booking/bookings.service";
-import { balance, lockStudent, pools, spend } from "../booking/credits";
+import { balance, lockStudent, PAID, pools, spend } from "../booking/credits";
 import { Database, type Tx } from "../core/database";
 import { AppError, notFound, parse } from "../core/errors";
 import { writeAudit } from "../core/records";
 import { actor, changed, idFrom, studentReach, toDate } from "../people/common";
+import { Cards, settle } from "./cards";
 import { loadSettings } from "../school/settings";
 
 const ok = { ok: true } as const;
 
 @Controller()
 export class ShopController {
-  constructor(@Inject(Database) private readonly db: Database, @Inject(Bookings) private readonly bookings: Bookings) {}
+  constructor(@Inject(Database) private readonly db: Database, @Inject(Bookings) private readonly bookings: Bookings, @Inject(Cards) private readonly cards: Cards) {}
 
   /** Students see what their branch sells now. The owner sees everything. */
   @Allow("products.view") @Get("products")
@@ -87,9 +88,10 @@ export class ShopController {
       });
       if (saved.count !== 1) throw new AppError(409, "ALREADY_USED", "Open the page again and repeat the sale");
       if (priceCents) {
-        await tx.payment.create({ data: { schoolId, studentId, purchaseId: id, amountCents: priceCents, method: input.method, status: "SUCCEEDED", recordedById: who.userId, paidAt } });
-      }
-      if (minutes) {
+        await settle(tx, await tx.payment.create({
+          data: { schoolId, studentId, purchaseId: id, amountCents: priceCents, method: input.method, status: "SUCCEEDED", recordedById: who.userId, paidAt }, include: { purchase: true, lateFee: true },
+        }), who.userId);
+      } else if (minutes) { // a gift has no invoice
         await tx.creditEntry.create({
           data: { schoolId, studentId, branchId: student.branchId, purchaseId: id, minutes, reason: "PURCHASE", createdById: who.userId, onceKey: `purchase:${id}` },
         });
@@ -126,14 +128,14 @@ export class ShopController {
       const { branchId } = student;
       const list = await pools(tx, { schoolId, studentId: id, branchId }, new Date());
       const purchases = await tx.purchase.findMany({
-        where: { schoolId, studentId: id }, orderBy: { id: "desc" }, take: 50, include: { product: true, bookings: { where: { status: { in: ["CONFIRMED", "COMPLETED"] } } } },
+        where: { schoolId, studentId: id, ...PAID }, orderBy: { id: "desc" }, take: 50, include: { product: true, bookings: { where: { status: { in: ["CONFIRMED", "COMPLETED"] } } } },
       });
       const entries = await tx.creditEntry.findMany({ where: { schoolId, studentId: id }, orderBy: { id: "desc" }, take: 50 });
       const fees = await tx.lateFee.findMany({
         where: { schoolId, booking: { studentId: id } }, orderBy: { id: "desc" }, take: 50, include: { payments: { where: { status: "SUCCEEDED" } } },
       });
       return {
-        balanceMinutes: balance(list), lessonMinutes: (await loadSettings(tx, schoolId, branchId)).lessonMinutes, timeZone: student.branch.timeZone,
+        balanceMinutes: balance(list), lessonMinutes: (await loadSettings(tx, schoolId, branchId)).lessonMinutes, timeZone: student.branch.timeZone, cardPayments: await this.cards.isOn(tx, schoolId),
         packages: list.map((p) => ({ name: p.name, minutes: p.minutes, expiresAt: p.expiresAt?.toISOString() ?? null })),
         purchases: purchases.map((p) => ({
           id: p.id, name: p.name, type: p.type, priceCents: p.priceCents, minutes: p.minutes, needsInstructor: p.product.needsInstructor, boughtAt: p.createdAt.toISOString(),
@@ -165,12 +167,13 @@ export class ShopController {
   async payFee(@Who() who: Principal, @Param("id") param: string, @Body() body: unknown) {
     const input = parse(LateFeePayment, body);
     return this.fee(who, param, async (tx, fee) => {
-      await tx.payment.create({
+      await settle(tx, await tx.payment.create({
+        include: { purchase: true, lateFee: true },
         data: {
           schoolId: who.schoolId, studentId: fee.booking.studentId, lateFeeId: fee.id, amountCents: fee.amountCents, method: input.method, status: "SUCCEEDED",
           recordedById: who.userId, paidAt: this.paidOn(input.paidOn, fee.booking.branch.timeZone),
         },
-      });
+      }), who.userId);
       return { action: "late_fee.paid", reason: undefined };
     });
   }

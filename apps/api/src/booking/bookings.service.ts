@@ -13,7 +13,7 @@ import { Jobs } from "../jobs/jobs";
 import { actor, idFrom, instructorReach, studentReach } from "../people/common";
 import { currentPolicies } from "../school/policies";
 import { loadSettings, policyOf, StoredPolicy } from "../school/settings";
-import { giveBack, lockStudent, spend } from "./credits";
+import { giveBack, lockStudent, spend, PAID } from "./credits";
 import { LessonMessages } from "./messages";
 import { loadDiary, times, workingHours } from "./diary";
 
@@ -102,7 +102,7 @@ export class Bookings {
   async bookOrder(who: Principal, purchaseId: string, input: z.output<typeof OrderBooking>): Promise<string> {
     return this.db.inSchool(who.schoolId, async (tx) => {
       const { schoolId } = who;
-      const found = await tx.purchase.findFirst({ where: { schoolId, id: purchaseId }, include: { product: true } });
+      const found = await tx.purchase.findFirst({ where: { schoolId, id: purchaseId, ...PAID }, include: { product: true } });
       if (!found) throw notFound();
       await lockStudent(tx, schoolId, found.studentId);
       const order = await tx.purchase.findFirstOrThrow({ where: { schoolId, id: purchaseId } });
@@ -122,7 +122,7 @@ export class Bookings {
     if (status === "CANCELLED" && !reason) throw new AppError(400, "REASON_NEEDED", "Write a reason");
     await this.db.inSchool(who.schoolId, async (tx) => {
       const { schoolId } = who;
-      const found = await tx.purchase.findFirst({ where: { schoolId, id: purchaseId, type: { not: "PACKAGE" } } });
+      const found = await tx.purchase.findFirst({ where: { schoolId, id: purchaseId, type: { not: "PACKAGE" }, ...PAID } });
       if (!found) throw notFound();
       await lockStudent(tx, schoolId, found.studentId);
       const order = await tx.purchase.findFirstOrThrow({ where: { schoolId, id: purchaseId } });

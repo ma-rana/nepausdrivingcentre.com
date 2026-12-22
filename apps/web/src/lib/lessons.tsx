@@ -86,7 +86,7 @@ export function AccountCards({ studentId, account: a, products }: { studentId: s
             </Form>}
             {(p.orderStatus === "NEW" || p.orderStatus === "BOOKED") && <div className="cols">
               <Form action={setOrder.bind(null, p.id, "COMPLETED")} button="Done" />
-              <Form action={setOrder.bind(null, p.id, "CANCELLED")} button="Cancel this order" quiet><Field label="Reason" name="reason" max={300} hint="Paying money back is not recorded here yet." /></Form>
+              <Form action={setOrder.bind(null, p.id, "CANCELLED")} button="Cancel this order" quiet><Field label="Reason" name="reason" max={300} hint="To pay money back, use the list of payments." /></Form>
             </div>}
           </details>
         ))}

@@ -71,14 +71,15 @@ describe("every endpoint", () => {
     "POST /lesson-cards/:id/check": [[ids.card]], "POST /questions/:id/check": [[ids.question]], "POST /lesson-cards/:id/read": [[ids.card]],
     "GET /bookings/:id/kit": [[ids.booking]], "GET /bookings/:id/report": [[ids.booking]], "GET /bookings/:id/sketch": [[ids.booking]], "PUT /bookings/:id/sketch": [[ids.booking], {}],
     "POST /bookings/:id/finish": [[ids.booking], { startedAt: new Date().toISOString(), ratings: [{ skillId: ids.skill, rating: 1 }] }], "POST /bookings/:id/quiz": [[ids.booking], { questionId: ids.question, answer: "a" }],
-    "GET /students/:id/progress": [[a.student1]],
+    "GET /students/:id/progress": [[a.student1]], "GET /students/:id/payments": [[a.student1]], "GET /payments/:id/refund-preview": [[ids.payment]],
+    "POST /payments/:id/refund": [[ids.payment], { id: randomUUID(), amountCents: 100, minutes: 0, reason }],
     "POST /checklist/:id/status": [[ids.item], { status: "DONE" }],
     "POST /late-fees/:id/pay": [[ids.fee], { method: "CASH", paidOn: today() }], "POST /late-fees/:id/waive": [[ids.fee], { reason }],
     "GET /bookings/:id": [[ids.booking]], "GET /bookings/:id/change-preview": [[ids.booking]],
     "POST /bookings/:id/cancel": [[ids.booking], { expected: "FREE", by: "SCHOOL", reason }], "POST /bookings/:id/move": [[ids.booking], { expected: "FREE", by: "SCHOOL", reason, startsAt: at(6, "10:00") }],
     "POST /bookings/:id/approve": [[ids.booking], {}], "POST /bookings/:id/no-show": [[ids.booking], {}], "POST /bookings/:id/complete": [[ids.booking], {}],
   });
-  const ids = { car: "", order: "", fee: "", booking: "", item: "", skill: "", card: "", question: "" };
+  const ids = { car: "", order: "", fee: "", booking: "", item: "", skill: "", card: "", question: "", payment: "" };
   it("another school's records do not exist, even with a correct request, and stay as they were", async () => {
     await sell(); await call("POST", "/payments/manual", sale(a.student1, { productId: x.test, priceCents: 30_000 }));
     ids.booking = (await book(at(4, "09:00"))).body.id;
@@ -89,19 +90,20 @@ describe("every endpoint", () => {
       ids.skill = (await tx.skill.create({ data: { schoolId, name: "x", position: 0 } })).id;
       ids.card = (await tx.lessonCard.create({ data: { schoolId, skillId: ids.skill, goal: "x", steps: ["x"], commonMistake: "x", safetyCheck: "x", stateNotes: { WA: "" }, publishedAt: new Date() } })).id;
       ids.question = (await tx.question.create({ data: { schoolId, skillId: ids.skill, states: ["WA"], text: "x", answers: [{ text: "a", correct: true }, { text: "b", correct: false }], explanation: "x" } })).id;
+      ids.payment = (await tx.payment.findFirstOrThrow({ where: { schoolId } })).id;
       ids.item = (await tx.checklistItem.create({ data: { schoolId, side: "TOP_SOLVES", title: "x", position: 0, status: "READY_TO_CHECK" } })).id;
       ids.fee = (await tx.lateFee.create({ data: { schoolId, bookingId: ids.booking, amountCents: 2500 } })).id;
     });
     const picture = () => inA(async (tx) => JSON.stringify([
       await tx.student.findMany(), await tx.user.findMany(), await tx.instructor.findMany(), await tx.resource.findMany(), await tx.branch.findMany(), await tx.product.findMany(), await tx.purchase.findMany(),
       await tx.payment.findMany(), await tx.lateFee.findMany(), await tx.booking.findMany(), await tx.creditEntry.findMany(), await tx.address.findMany(), await tx.timeOff.findMany(), await tx.instructorHours.findMany(),
-      await tx.auditLog.findMany(), await tx.learnerRule.findMany(), await tx.checklistItem.findMany(), await tx.skill.findMany(), await tx.lessonCard.findMany(), await tx.question.findMany(), await tx.lessonCardRead.findMany(), await tx.lessonReport.findMany(),
-    ], (_, v) => v));
+      await tx.auditLog.findMany(), await tx.learnerRule.findMany(), await tx.checklistItem.findMany(), await tx.refund.findMany(), await tx.invoice.findMany(), await tx.skill.findMany(), await tx.lessonCard.findMany(), await tx.question.findMany(), await tx.lessonCardRead.findMany(), await tx.lessonReport.findMany(),
+    ].map((rows) => rows.map((r) => JSON.stringify(r)).sort()))); // the database may return the same rows in another order
     const before = await picture(), { ownerLogin } = await import("./harness"), thief = (await ownerLogin(api, "b")).accessToken, list = BODY();
     // Some things only a student or an instructor may do: then the thief is that person in the other school.
     const app = async (key: string) => (await api.login("b", key, "SCHOOL_APP")).body.tokens.accessToken as string, others = { STUDENT: await app("student1"), INSTRUCTOR: await app("instructor1") };
     const thiefFor = (p?: Permission) => (!p || scopeFor("OWNER", p) !== "NONE" ? thief : others[scopeFor("STUDENT", p) === "NONE" ? "INSTRUCTOR" : "STUDENT"]);
-    for (const r of routes().filter((r) => r.path.includes(":"))) {
+    for (const r of routes().filter((r) => r.path.includes(":") && r.rule.kind !== "public")) {
       const key = `${r.method} ${r.path}`, entry = list[key];
       expect(entry, `add a line for ${key}`).toBeTruthy();
       let n = 0;
@@ -113,7 +115,7 @@ describe("every endpoint", () => {
   it("another student's records do not exist either", async () => {
     await sell(); ids.booking = (await book(at(4, "09:00"))).body.id;
     const other = await as("student2"), list = BODY();
-    for (const key of ["GET /students/:id", "GET /students/:id/account", "GET /students/:id/bookings", "POST /students/:id/addresses", "DELETE /students/:id/addresses/:addressId", "GET /bookings/:id", "GET /bookings/:id/change-preview", "POST /bookings/:id/cancel", "POST /bookings/:id/move", "GET /bookings/:id/report", "GET /bookings/:id/sketch", "POST /bookings/:id/quiz", "GET /students/:id/progress"]) {
+    for (const key of ["GET /students/:id", "GET /students/:id/account", "GET /students/:id/bookings", "POST /students/:id/addresses", "DELETE /students/:id/addresses/:addressId", "GET /bookings/:id", "GET /bookings/:id/change-preview", "POST /bookings/:id/cancel", "POST /bookings/:id/move", "GET /bookings/:id/report", "GET /bookings/:id/sketch", "POST /bookings/:id/quiz", "GET /students/:id/progress", "GET /students/:id/payments"]) {
       const [method, path] = key.split(" ") as [string, string];
       let n = 0;
       expect((await call(method, path.replace(/:\w+/g, () => list[key]![0][n++]!), list[key]![1], other)).status, key).toBe(404);

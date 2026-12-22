@@ -12,3 +12,4 @@ export * from "./slots";
 export * from "./bookings";
 export * from "./checklist";
 export * from "./progress";
+export * from "./payments";

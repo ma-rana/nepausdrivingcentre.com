@@ -32,8 +32,9 @@ export default function Home() {
       {card && <Card title="Before your next lesson"><T>Read the card: {card.name}. It takes 2 minutes.</T><Button label="Read the card" onPress={() => router.push(`/card/${card.id}`)} /></Card>}
       <Card title="Lesson time left">
         <T kind="title">{hours(account.balanceMinutes)}</T>
-        {account.balanceMinutes < account.lessonMinutes && <T>Buy a package from the school to book lessons.</T>}
-        {fees > 0 && <T kind="bad">You have a late fee to pay at the school.</T>}
+        {account.balanceMinutes < account.lessonMinutes && <T>You need more lesson time to book.</T>}
+        {fees > 0 && <T kind="bad">You have a late fee to pay.</T>}
+        <Button quiet label="Buy and payments" onPress={() => router.push("/payments")} />
       </Card>
       <Button quiet label="My driving progress" onPress={() => router.push(`/progress/${me.recordId}`)} />
       {cards > 0 && <Button quiet label="Lesson cards" onPress={() => router.push("/cards")} />}

@@ -49,6 +49,8 @@ export const Account = z.object({
   entries: z.array(z.object({ id: z.uuid(), at: instant, minutes: z.number().int(), reason: z.string(), note: z.string().nullable() })),
   lateFees: z.array(z.object({ id: z.uuid(), bookingId: z.uuid(), amountCents: z.number().int(), state: z.enum(["OPEN", "PAID", "WAIVED"]) })),
   timeZone: z.string(),
+  /** The student can pay by card now. */
+  cardPayments: z.boolean(),
 });
 
 // --- Lessons ---

@@ -17,6 +17,7 @@ export interface NotificationJob {
 }
 
 export interface ReminderJob { schoolId: string; bookingId: string; kind: "FIRST" | "LAST" | "QUIZ" }
+export interface RefundJob { schoolId: string; refundId: string }
 /** Expo's receipt number, and the phone it was for. */
 export interface ReceiptJob { schoolId: string; tickets: { ticket: string; phoneId: string }[] }
 
@@ -27,6 +28,8 @@ export const QUEUES = {
   push: { retryLimit: 5, retryDelay: 30, retryBackoff: true },
   receipts: { retryLimit: 3, retryDelay: 300 },
   reminder: { retryLimit: 5, retryDelay: 30, retryBackoff: true },
+  refund: { retryLimit: 12, retryDelay: 60, retryBackoff: true },
+  compare: { retryLimit: 1 },
   expiry: { retryLimit: 3, retryDelay: 300 },
   holds: { retryLimit: 1 },
   cleanup: { retryLimit: 1 },
@@ -61,6 +64,10 @@ export class Jobs implements OnModuleInit, OnModuleDestroy {
 
   async planReminder(tx: Tx, job: ReminderJob, at: Date): Promise<void> {
     await this.boss.send("reminder", job, { db: fromPrisma(tx), startAfter: at });
+  }
+
+  async sendRefund(tx: Tx, job: RefundJob): Promise<void> {
+    await this.boss.send("refund", job, { db: fromPrisma(tx) });
   }
 
   async checkReceipts(job: ReceiptJob): Promise<void> {

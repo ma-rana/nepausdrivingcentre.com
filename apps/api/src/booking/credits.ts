@@ -3,6 +3,9 @@ import type { Tx } from "../core/database";
 import { AppError, notFound } from "../core/errors";
 import type { CreditReason } from "../generated/prisma/client";
 
+/** A purchase whose card page was opened but never paid is not a purchase yet. */
+export const PAID = { OR: [{ priceCents: 0 }, { payments: { some: { status: "SUCCEEDED" as const } } }] };
+
 interface Who { schoolId: string; studentId: string; branchId: string }
 export interface Pool { purchaseId: string | null; name: string; minutes: number; expiresAt: Date | null }
 

@@ -6,9 +6,10 @@ import { RateLimit } from "./core/rate-limit";
 import { loadEnv } from "./env";
 import { Holds } from "./booking/holds";
 import { LessonMessages } from "./booking/messages";
-import { Jobs, type EmailJob, type NotificationJob, type ReceiptJob, type ReminderJob } from "./jobs/jobs";
+import { Jobs, type EmailJob, type NotificationJob, type ReceiptJob, type RefundJob, type ReminderJob } from "./jobs/jobs";
 import { Mailer } from "./jobs/mailer";
 import { Push } from "./jobs/push";
+import { Cards } from "./shop/cards";
 import { ExpiryWarnings } from "./people/expiry";
 
 const app = await NestFactory.createApplicationContext(AppModule.with(loadEnv()), { logger: ["log", "warn", "error"] });
@@ -36,6 +37,11 @@ await boss.work<ReceiptJob>("receipts", async (jobs) => {
 await boss.work<ReminderJob>("reminder", several, async (jobs) => {
   for (const job of jobs) await lessons.remind(job.data);
 });
+await boss.work<RefundJob>("refund", async (jobs) => {
+  for (const job of jobs) await app.get(Cards).sendRefund(job.data);
+});
+await boss.schedule("compare", "30 20 * * *"); // before the office opens
+await boss.work("compare", () => app.get(Cards).compare());
 await boss.schedule("expiry", "0 22 * * *"); // early morning in both cities
 await boss.work("expiry", () => app.get(ExpiryWarnings).run());
 await boss.schedule("holds", "* * * * *");

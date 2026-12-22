@@ -1,6 +1,6 @@
 "use server";
 // The office's forms. Each reads a form, calls the API and shows its answer. The API checks everything.
-import { branchTimeToUtc, Created, parseAud, SETTINGS } from "@lms/shared";
+import { branchTimeToUtc, Created, LinkView, parseAud, SETTINGS } from "@lms/shared";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -126,6 +126,22 @@ export const addProduct = async (_: FormState, f: F) => {
 };
 export const saveProduct = async (p: string, isPackage: boolean, _: FormState, f: F) =>
   cents(f) === null ? NO_PRICE : send("PUT", `/products/${id(p)}`, product(f, isPackage));
+
+// --- Business details, cards and refunds ---
+export const saveBusiness = async (_: FormState, f: F) => send("PUT", "/business", { ...texts(f, "abn", "invoicePrefix"), gstRegisteredFrom: orNull(f, "gstRegisteredFrom") });
+export const switchCards = async (on: boolean) => send("PUT", "/cards", { on });
+export const connectCards = async (): Promise<FormState> => {
+  const result = await api(LinkView, "/cards/connect", {});
+  if (!result.ok) return result.status === 401 ? redirect("/login") : { error: result.message };
+  redirect(result.data.url);
+};
+export const refundPayment = async (p: string, studentId: string, minutes: number, _: FormState, f: F): Promise<FormState> => {
+  const amountCents = cents(f);
+  if (amountCents === null) return NO_PRICE;
+  const result = await api(z.object({}), `/payments/${id(p)}/refund`, { ...texts(f, "id", "reason"), amountCents, minutes });
+  if (!result.ok) return result.status === 401 ? redirect("/login") : { error: result.message };
+  redirect(studentId ? `/students/${id(studentId)}` : "/students");
+};
 
 // --- Sales and credit ---
 export const sell = async (studentId: string, _: FormState, f: F) => {
