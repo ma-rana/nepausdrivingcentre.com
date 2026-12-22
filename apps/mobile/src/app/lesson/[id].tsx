@@ -46,9 +46,13 @@ export default function Lesson() {
         <T>{student ? `With ${l.instructor.name}` : l.student.name}, {l.car}</T>
         {l.pickup && <T>Pick up: {l.pickup}</T>}
         {!student && l.pickup && <Button quiet label="Open the map" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.pickup!)}`)} />}
-        {l.status === "CANCELLED" && <T kind="soft">Cancelled by the {l.cancelledBy === "STUDENT" ? "student" : "school"}{l.cancelReason ? `: ${l.cancelReason}` : ""}</T>}
+        {(l.status === "CANCELLED" || (l.status === "RELEASED" && l.cancelReason)) && <T kind="soft">Cancelled by the {l.cancelledBy === "STUDENT" ? "student" : "school"}{l.cancelReason ? `: ${l.cancelReason}` : ""}</T>}
       </Card>
       {problem}
+      {l.status === "HELD" && student && !offline && <Card title="The school has not confirmed it yet">
+        <T>The time is kept for you. You get a message when the school answers.</T>
+        <Button quiet label="I do not want it any more" onPress={() => after("cancel", { expected: "FREE" })} />
+      </Card>}
       {outcome && <Card title="Change this lesson">
         <T>{student ? outcomeText(outcome) : "A change by you is always free for the student."}</T>
         <Button label="Move it" onPress={() => router.push(`/lesson/move?id=${l.id}`)} />

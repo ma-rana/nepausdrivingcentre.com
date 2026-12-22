@@ -45,6 +45,7 @@ export function PickTime({ student, moving, note, needsReason, body }: {
       void connectPhone(true);
       router.dismissTo("/"); router.push(`/lesson/${id}`);
     } catch (e) {
+      if (e instanceof Refused && e.code === "POLICIES_NOT_ACCEPTED") return router.push("/policies");
       const next = e instanceof Refused && e.code === "SLOT_TAKEN" ? (e.details as { next?: string[] } | undefined)?.next : undefined;
       if (next) { setTime(null); setOther(next); await again(); }
       throw e;

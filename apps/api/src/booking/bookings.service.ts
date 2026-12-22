@@ -11,6 +11,7 @@ import { writeAudit } from "../core/records";
 import type { Prisma } from "../generated/prisma/client";
 import { Jobs } from "../jobs/jobs";
 import { actor, idFrom, instructorReach, studentReach } from "../people/common";
+import { currentPolicies } from "../school/policies";
 import { loadSettings, policyOf, StoredPolicy } from "../school/settings";
 import { giveBack, lockStudent, spend } from "./credits";
 import { LessonMessages } from "./messages";
@@ -85,6 +86,9 @@ export class Bookings {
       const student = await tx.student.findFirst({ where: { AND: [studentReach(who), { id: input.studentId }] } });
       if (!student) throw notFound();
       await lockStudent(tx, who.schoolId, student.id);
+      if (who.role === "STUDENT" && (await currentPolicies(tx, who.schoolId, who.userId)).some((p) => !p.accepted)) {
+        throw new AppError(409, "POLICIES_NOT_ACCEPTED", "Please read and accept the school's policies first");
+      }
       const id = await this.place(tx, who, { ...input, type: "LESSON", isNew: true });
       await writeAudit(tx, {
         schoolId: who.schoolId, actor: actor(who), action: "booking.made", recordType: "booking", recordId: id,
@@ -145,9 +149,36 @@ export class Bookings {
   async cancel(who: Principal, param: string, input: Change): Promise<void> {
     await this.db.inSchool(who.schoolId, async (tx) => {
       const booking = await this.findLocked(tx, who, param);
+      if (booking.status === "HELD") {
+        if (who.role !== "STUDENT" && !input.reason) throw new AppError(400, "REASON_NEEDED", "Write a reason");
+        return this.release(tx, who, booking, input.reason, who.role === "STUDENT" ? null : "The school could not confirm this time.");
+      }
       if (booking.type === "TEST") throw new AppError(409, "USE_ORDER", "Cancel the driving test order instead");
       const { cancelledBy, outcome } = await this.end(tx, who, booking, input, "booking.cancelled");
       await this.messages.cancelled(tx, booking, booking.branch.timeZone, cancelledBy, outcome);
+    });
+  }
+
+  /** The school says yes to a lesson that a student asked for. */
+  async approve(who: Principal, param: string): Promise<void> {
+    await this.db.inSchool(who.schoolId, async (tx) => {
+      const booking = await this.findLocked(tx, who, param);
+      if (booking.status !== "HELD" || booking.holdReason !== "APPROVAL" || booking.heldUntil! <= new Date()) {
+        throw new AppError(409, "STATUS_NOT_POSSIBLE", "This has already been changed. Please look again.");
+      }
+      await this.setStatus(tx, booking, "CONFIRMED", { heldUntil: null, holdReason: null });
+      await this.messages.placed(tx, booking, booking.branch.timeZone, await loadSettings(tx, who.schoolId, booking.branchId));
+      await this.freeRetaken(tx, booking);
+      await writeAudit(tx, { schoolId: who.schoolId, actor: actor(who), action: "booking.approved", recordType: "booking", recordId: booking.id });
+    });
+  }
+
+  /** Nobody confirmed it in time. Called by the worker. */
+  async releaseEnded(schoolId: string, { id, studentId }: { id: string; studentId: string }): Promise<void> {
+    await this.db.inSchool(schoolId, async (tx) => {
+      await lockStudent(tx, schoolId, studentId);
+      const booking = await tx.booking.findFirst({ where: { schoolId, id, status: "HELD", heldUntil: { lte: new Date() } }, include: { branch: true } });
+      if (booking) await this.release(tx, null, booking, null, booking.holdReason === "APPROVAL" ? "The school did not answer in time." : "It was not paid in time.");
     });
   }
 
@@ -231,7 +262,19 @@ export class Bookings {
     if (count !== 1) throw new AppError(409, "STATUS_NOT_POSSIBLE", "This has already been changed. Please look again.");
   }
 
+  /** Ends a lesson that was never confirmed. It is always free. `message` is null when the student did it. */
+  private async release(tx: Tx, who: Principal | null, booking: Loaded, reason: string | null, message: string | null): Promise<void> {
+    const { schoolId } = booking;
+    await this.setStatus(tx, booking, "RELEASED", {
+      heldUntil: null, holdReason: null, cancelledAt: new Date(), cancelReason: reason, cancelledBy: who?.role === "STUDENT" ? "STUDENT" : "SCHOOL",
+    });
+    await giveBack(tx, booking, who?.userId ?? null);
+    if (message) await this.messages.notConfirmed(tx, booking, booking.branch.timeZone, message);
+    await writeAudit(tx, { schoolId, actor: who ? actor(who) : { type: "SYSTEM" }, action: "booking.released", recordType: "booking", recordId: booking.id, reason: reason ?? undefined });
+  }
+
   private async outcome(tx: Tx, who: Principal, booking: Loaded, change: Pick<Change, "by" | "excuse">): Promise<ChangeOutcome> {
+    if (booking.status === "HELD") return { kind: "FREE", returnCredit: true, feeCents: 0, countsAsLate: false };
     this.allowed(BOOKING_TRANSITIONS, booking.status, "CANCELLED");
     if (who.role !== "OWNER" && (change.excuse || (change.by && change.by !== (who.role === "STUDENT" ? "STUDENT" : "SCHOOL")))) throw notAllowed();
     const cancelledBy = who.role === "STUDENT" ? "STUDENT" : who.role === "INSTRUCTOR" ? "SCHOOL" : change.by;
@@ -281,9 +324,11 @@ export class Bookings {
     const slot = checkSlot(diary, startsAt.getTime(), length, !!input.overrideReason);
     if (!slot.ok) throw slot.problem === "SLOT_TAKEN" ? this.taken() : new AppError(409, slot.problem, PROBLEM[slot.problem]);
     const minutes = input.type === "LESSON" ? length : 0;
+    const hold = who.role === "STUDENT" && input.isNew && diary.settings.approveBookings;
     const booking = await tx.booking.create({
       data: {
-        schoolId, type: input.type, studentId: student.id, branchId: diary.branchId, instructorId: diary.instructorId, resourceId: slot.carId, status: "CONFIRMED",
+        ...(hold ? { holdReason: "APPROVAL" as const, heldUntil: new Date(Math.min(Date.now() + diary.settings.approvalHours * 3_600_000, startsAt.getTime())) } : {}),
+        schoolId, type: input.type, studentId: student.id, branchId: diary.branchId, instructorId: diary.instructorId, resourceId: slot.carId, status: hold ? "HELD" : "CONFIRMED",
         pickupId: input.pickupId, purchaseId: input.purchaseId ?? null, movedFromId: input.movedFromId ?? null, minutes,
         ...times(diary, startsAt, length), policy: policyOf(diary.settings),
       },
@@ -292,6 +337,10 @@ export class Bookings {
       await spend(tx, { schoolId, studentId: student.id, branchId: diary.branchId }, minutes, startsAt, {
         reason: "BOOKING", bookingId: booking.id, onceKey: `booking:${booking.id}`, createdById: who.userId,
       });
+    }
+    if (hold) {
+      await this.messages.asked(tx, booking, student.branch.timeZone);
+      return booking.id; // "someone took the late time" counts only once it is confirmed
     }
     await this.messages.placed(tx, booking, student.branch.timeZone, diary.settings, input.movedFrom);
     await this.freeRetaken(tx, booking);

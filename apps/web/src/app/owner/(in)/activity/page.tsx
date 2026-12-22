@@ -1,22 +1,44 @@
 import { AuditList } from "@lms/shared";
 import { get } from "../../../../lib/api";
 
-export default async function Page() {
-  const { items } = await get(AuditList, "/audit-log");
+const WHAT: Record<string, string> = {
+  "booking.made": "Booked a lesson", "booking.cancelled": "Cancelled a lesson", "booking.moved": "Moved a lesson", "booking.completed": "Finished a lesson", "booking.no_show": "Student did not come",
+  "booking.approved": "Confirmed a lesson", "booking.released": "Lesson not confirmed", "booking.time_retaken": "Another student took a late-cancelled time",
+  "payment.recorded": "Recorded a payment", "credit.adjusted": "Corrected credit", "late_fee.paid": "Late fee paid", "late_fee.waived": "Late fee not charged", "product.added": "Added a package or service",
+  "product.changed": "Changed a package or service", "settings.changed": "Changed settings", "policy.published": "Published a policy", "order.booked": "Reserved a driving test", "order.status": "Changed an order", "student.registered": "Registered",
+};
+const PAGE: Record<string, string> = { student: "/students/", booking: "/bookings/", instructor: "/instructors/", branch: "/branches/" };
+const words = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._]/g, " ").toLowerCase();
+/** The values that changed. Ids say nothing to a person, so they are left out. */
+function show(value: unknown): string {
+  if (!value || typeof value !== "object") return "";
+  return Object.entries(value).filter(([k, v]) => !/id$/i.test(k) && v !== null && v !== undefined && v !== "")
+    .map(([k, v]) => `${words(k.replace(/Cents$/, ""))}: ${/Cents$/.test(k) && typeof v === "number" ? `A$${(v / 100).toFixed(2)}` : Array.isArray(v) ? v.join(", ") : typeof v === "object" ? "changed" : String(v)}`).join("; ");
+}
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ before?: string }> }) {
+  const { before } = await searchParams;
+  const { items, nextCursor } = await get(AuditList, `/audit-log?limit=50${before ? `&cursor=${encodeURIComponent(before)}` : ""}`);
   return (
     <>
       <h1>Activity</h1>
-      {items.length === 0 ? <p>Changes to students, prices and settings will be listed here.</p> : (
+      <p>Every change, by whom. Nothing here can be edited or deleted.</p>
+      {items.length === 0 ? <p>Nothing here yet.</p> : (
         <div className="card table"><table>
-          <thead><tr><th>When</th><th>What</th><th>Record</th></tr></thead>
-          <tbody>{items.map((e) => (
-            <tr key={e.id}>
-              <td>{new Date(e.at).toLocaleString("en-AU", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</td>
-              <td>{e.action}</td><td><code>{e.recordId}</code></td>
-            </tr>
-          ))}</tbody>
+          <thead><tr><th>When (Perth)</th><th>Who</th><th>What</th><th>Details</th></tr></thead>
+          <tbody>{items.map((e) => {
+            const page = PAGE[e.recordType], was = show(e.before), now = show(e.after), what = WHAT[e.action] ?? words(e.action);
+            return (
+              <tr key={e.id}>
+                <td>{new Date(e.at).toLocaleString("en-AU", { timeZone: "Australia/Perth", dateStyle: "medium", timeStyle: "short" })}</td>
+                <td>{e.actor}</td><td>{page && e.recordId ? <a href={page + e.recordId}>{what}</a> : what}</td>
+                <td>{was && <>Before: {was}<br /></>}{now && <>{was && "Now: "}{now}<br /></>}{e.reason && <>Reason: {e.reason}</>}</td>
+              </tr>
+            );
+          })}</tbody>
         </table></div>
       )}
+      <div className="row">{before && <a href="/activity">Newest</a>}{nextCursor && <a href={`/activity?before=${nextCursor}`}>Older</a>}</div>
     </>
   );
 }

@@ -1,6 +1,6 @@
 "use server";
 // The office's forms. Each reads a form, calls the API and shows its answer. The API checks everything.
-import { branchTimeToUtc, Created, parseAud } from "@lms/shared";
+import { branchTimeToUtc, Created, parseAud, SETTINGS } from "@lms/shared";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -147,3 +147,21 @@ export const moveLesson = async (booking: string, by: string, expected: string, 
 export const cancelLesson = async (booking: string, by: string, expected: string, _: FormState, f: F) => send("POST", `/bookings/${id(booking)}/cancel`, changeOf(f, by, expected));
 export const lessonNoShow = async (booking: string) => send("POST", `/bookings/${id(booking)}/no-show`);
 export const lessonDone = async (booking: string, _: FormState, f: F) => send("POST", `/bookings/${id(booking)}/complete`, { lostMinutes: Number(text(f, "lostMinutes") || 0) });
+
+export const approveLesson = async (booking: string) => send("POST", `/bookings/${id(booking)}/approve`);
+
+// --- Settings and policies ---
+export const saveSettings = async (branchId: string | null, _: FormState, f: F) => {
+  const values: Record<string, unknown> = {};
+  for (const name of Object.keys(SETTINGS)) {
+    const value = text(f, name);
+    if (branchId && !f.has(`own-${name}`)) values[name] = null; // follows the whole school
+    else if (name === "lateChoice") values[name] = value;
+    else if (name === "approveBookings") values[name] = value === "yes";
+    else if (name === "lateFeeCents") {
+      try { values[name] = value ? parseAud(value) : null; } catch { return { error: "Write the late fee in dollars, such as 25 or 25.50" }; }
+    } else values[name] = Number(value);
+  }
+  return send("PUT", "/settings", { branchId, values });
+};
+export const publishPolicy = async (_: FormState, f: F) => send("POST", "/policies", { ...texts(f, "type", "body"), branchId: orNull(f, "branchId") });

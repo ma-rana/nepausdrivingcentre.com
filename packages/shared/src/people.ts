@@ -138,6 +138,7 @@ export type LimitName = z.infer<typeof LimitName>;
 export const Overview = z.object({
   usage: z.array(z.object({ name: LimitName, used: z.number(), max: z.number() })),
   waitingForApproval: z.number(),
+  lessonsWaiting: z.array(z.object({ id: z.uuid(), startsAt: z.string(), timeZone: z.string(), student: z.string() })),
   expiring: z.array(z.object({
     kind: z.enum(["INSTRUCTOR_LICENCE", "CAR_REGISTRATION", "CAR_INSURANCE"]),
     label: z.string(), expiresOn: DateOnly, days: z.number(), instructorId: z.uuid(),

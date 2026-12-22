@@ -92,6 +92,7 @@ export const AuditList = z.object({
   items: z.array(z.object({
     id: z.uuid(), at: z.iso.datetime(), actorType: z.string(), actorId: z.uuid().nullable(),
     action: z.string(), recordType: z.string(), recordId: z.string().nullable(), reason: z.string().nullable(),
+    actor: z.string(), before: z.unknown(), after: z.unknown(),
   })),
   nextCursor: z.uuid().nullable(),
 });

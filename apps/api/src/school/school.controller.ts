@@ -39,10 +39,13 @@ export class SchoolController {
   @Allow("audit.view") @Get("audit-log")
   async audit(@Who() { schoolId }: Principal, @Query() query: unknown) {
     const { cursor, limit } = parse(PageQuery, query);
-    const rows = await this.db.inSchool(schoolId, (tx) => tx.auditLog.findMany({
-      where: { schoolId, ...(cursor ? { id: { lt: cursor } } : {}) }, orderBy: { id: "desc" }, take: limit + 1,
-    }));
-    const items = rows.slice(0, limit).map((r) => ({ ...r, at: r.createdAt.toISOString() }));
+    const { rows, people } = await this.db.inSchool(schoolId, async (tx) => {
+      const rows = await tx.auditLog.findMany({ where: { schoolId, ...(cursor ? { id: { lt: cursor } } : {}) }, orderBy: { id: "desc" }, take: limit + 1 });
+      // The log keeps ids only. Names are looked up now, so a deleted person's name is not in it.
+      return { rows, people: new Map((await tx.user.findMany({ where: { schoolId, id: { in: rows.flatMap((r) => r.actorId ?? []) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name])) };
+    });
+    const nameOf = (r: (typeof rows)[number]) => (r.actorType === "SYSTEM" ? "The system" : r.actorType === "PLATFORM_ADMIN" ? "Top Solves" : people.get(r.actorId ?? "") ?? "Unknown");
+    const items = rows.slice(0, limit).map((r) => ({ ...r, at: r.createdAt.toISOString(), actor: nameOf(r) }));
     return AuditList.parse({ items, nextCursor: rows.length > limit ? items.at(-1)!.id : null });
   }
 }

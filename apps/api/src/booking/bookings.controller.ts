@@ -97,6 +97,12 @@ export class BookingsController {
     return Ok.parse({ ok: true });
   }
 
+  @Allow("bookings.approve") @Post("bookings/:id/approve") @HttpCode(200)
+  async approve(@Who() who: Principal, @Param("id") id: string) {
+    await this.bookings.approve(who, id);
+    return Ok.parse({ ok: true });
+  }
+
   @Allow("lessons.finish") @Post("bookings/:id/no-show") @HttpCode(200)
   async noShow(@Who() who: Principal, @Param("id") id: string) {
     await this.bookings.noShow(who, id);

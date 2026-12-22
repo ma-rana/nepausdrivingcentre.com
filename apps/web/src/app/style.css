@@ -44,3 +44,5 @@ details { margin-bottom: 1rem; } summary { cursor: pointer; font-weight: 600; pa
 .slots label { margin: 0; padding: .6rem; font-weight: 400; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .slots label:has(:checked) { border-color: var(--main); outline: 1px solid var(--main); }
 input[type=radio] { display: inline; width: auto; margin: 0 .4rem 0 0; }
+
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; } a[aria-current] { font-weight: 700; text-decoration: none; }

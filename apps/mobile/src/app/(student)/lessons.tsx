@@ -8,7 +8,7 @@ export default function Lessons() {
   const me = useMe();
   const { data, error, again } = useLoad(() => getKept(BookingList, `/students/${me.recordId}/bookings`), [me.recordId]);
   if (!data) return <Loading error={error} again={again} />;
-  const isNext = (l: (typeof data.items)[number]) => l.status === "CONFIRMED" && Date.parse(l.endsAt) > Date.now();
+  const isNext = (l: (typeof data.items)[number]) => (l.status === "CONFIRMED" || l.status === "HELD") && Date.parse(l.endsAt) > Date.now();
   const next = data.items.filter(isNext).reverse(), before = data.items.filter((l) => !isNext(l));
   return (
     <Screen refresh={again}>

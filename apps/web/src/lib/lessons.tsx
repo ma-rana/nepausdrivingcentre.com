@@ -6,7 +6,7 @@ import { Field, Select, showTime } from "./fields";
 import { Form } from "./forms";
 import { adjustCredit, bookTest, payFee, sell, setOrder, waiveFee } from "./office";
 
-export const LESSON_STATUS: Record<string, string> = { HELD: "On hold", CONFIRMED: "Booked", COMPLETED: "Done", CANCELLED: "Cancelled", NO_SHOW: "Did not come", RELEASED: "Released" };
+export const LESSON_STATUS: Record<string, string> = { HELD: "Waiting for your answer", CONFIRMED: "Booked", COMPLETED: "Done", CANCELLED: "Cancelled", NO_SHOW: "Did not come", RELEASED: "Not confirmed" };
 const ORDER: Record<string, string> = { NEW: "Not booked yet", BOOKED: "Booked", COMPLETED: "Done", CANCELLED: "Cancelled", REFUNDED: "Refunded" };
 const REASON: Record<string, string> = {
   PURCHASE: "Bought", BOOKING: "Lesson", BOOKING_RETURN: "Lesson given back", LOST_TIME: "Instructor was late", ADJUSTMENT: "Correction", TRANSFER: "Changed branch", REFUND: "Refund", EXPIRY: "Ended",

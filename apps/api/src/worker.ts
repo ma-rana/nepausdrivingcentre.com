@@ -4,6 +4,7 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { RateLimit } from "./core/rate-limit";
 import { loadEnv } from "./env";
+import { Holds } from "./booking/holds";
 import { LessonMessages } from "./booking/messages";
 import { Jobs, type EmailJob, type NotificationJob, type ReceiptJob, type ReminderJob } from "./jobs/jobs";
 import { Mailer } from "./jobs/mailer";
@@ -37,6 +38,8 @@ await boss.work<ReminderJob>("reminder", several, async (jobs) => {
 });
 await boss.schedule("expiry", "0 22 * * *"); // early morning in both cities
 await boss.work("expiry", () => app.get(ExpiryWarnings).run());
+await boss.schedule("holds", "* * * * *");
+await boss.work("holds", () => app.get(Holds).run());
 await boss.schedule("cleanup", "15 * * * *");
 await boss.work("cleanup", () => limits.removeOld());
 new Logger("Worker").log("Worker is ready");

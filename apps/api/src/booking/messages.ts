@@ -41,6 +41,19 @@ export class LessonMessages {
     await this.tell(tx, l, "CANCELLED", `${thing(l)} cancelled: ${sayWhen(l.startsAt, timeZone)}`, body, body + cost);
   }
 
+  /** The school approves each booking: the student waits, and every owner is asked. */
+  async asked(tx: Tx, l: Lesson, timeZone: BranchTimeZone): Promise<void> {
+    const when = sayWhen(l.startsAt, timeZone), student = await this.studentOf(tx, l);
+    const owners = await tx.user.findMany({ where: { schoolId: l.schoolId, role: "OWNER", status: "ACTIVE" }, select: { id: true } });
+    await this.send(tx, l, "ASKED", [
+      { userId: student, title: `Waiting for the school: ${when}`, body: "The time is kept for you. The school will answer soon." },
+      ...owners.map((o) => ({ userId: o.id, title: `A lesson waits for your answer: ${when}`, body: "Open the owner portal to confirm or refuse it." })),
+    ]);
+  }
+  async notConfirmed(tx: Tx, l: Lesson, timeZone: BranchTimeZone, body: string): Promise<void> {
+    await this.send(tx, l, "RELEASED", [{ userId: await this.studentOf(tx, l), title: `Lesson not confirmed: ${sayWhen(l.startsAt, timeZone)}`, body: `${body} Your session came back.` }]);
+  }
+
   /** Looks at the lesson again: it may have been moved or cancelled since the reminder was planned. */
   async remind({ schoolId, bookingId, kind }: ReminderJob): Promise<void> {
     await this.db.inSchool(schoolId, async (tx) => {
@@ -54,16 +67,22 @@ export class LessonMessages {
   }
 
   private async tell(tx: Tx, l: Lesson, type: string, title: string, body: string, forStudent = body): Promise<void> {
-    const { schoolId } = l;
-    const student = await tx.student.findFirstOrThrow({ where: { schoolId, id: l.studentId }, select: { userId: true } });
+    const { schoolId } = l, student = await this.studentOf(tx, l);
     const instructor = await tx.instructor.findFirstOrThrow({ where: { schoolId, id: l.instructorId }, select: { userId: true } });
+    await this.send(tx, l, type, [{ userId: student, title, body: forStudent }, { userId: instructor.userId, title, body }], instructor.userId);
+  }
+  private async studentOf(tx: Tx, l: Lesson): Promise<string> {
+    return (await tx.student.findFirstOrThrow({ where: { schoolId: l.schoolId, id: l.studentId }, select: { userId: true } })).userId;
+  }
+  private async send(tx: Tx, l: Lesson, type: string, list: { userId: string; title: string; body: string }[], instructor?: string): Promise<void> {
+    const { schoolId } = l;
     const added = await tx.notification.createManyAndReturn({
-      data: [{ userId: student.userId, body: forStudent }, { userId: instructor.userId, body }].map((n) => ({ schoolId, type, title, onceKey: `booking:${l.id}:${type}`, ...n })),
+      data: list.map((n) => ({ schoolId, type, onceKey: `booking:${l.id}:${type}`, ...n })),
       skipDuplicates: true,
     });
     // An instructor has many lessons a day: their reminders go to the phone only.
     for (const n of added) {
-      await this.jobs.sendNotification(tx, { schoolId, notificationId: n.id }, { email: n.userId === student.userId || !type.startsWith("REMINDER") });
+      await this.jobs.sendNotification(tx, { schoolId, notificationId: n.id }, { email: n.userId !== instructor || !type.startsWith("REMINDER") });
     }
   }
 }

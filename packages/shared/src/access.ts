@@ -18,6 +18,7 @@ export const PERMISSIONS = {
   "products.view": { STUDENT: "OWN", INSTRUCTOR: "NONE", OWNER: "ALL" },
   "credits.view": { STUDENT: "OWN", INSTRUCTOR: "NONE", OWNER: "ALL" },
   "bookings.change": { STUDENT: "OWN", INSTRUCTOR: "ASSIGNED", OWNER: "ALL" }, // instructor needs a reason
+  "bookings.approve": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" },
   "policy.override": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" },
   "availability.set": { STUDENT: "NONE", INSTRUCTOR: "OWN", OWNER: "ALL" },
   "progress.write": { STUDENT: "NONE", INSTRUCTOR: "ASSIGNED", OWNER: "ALL" },

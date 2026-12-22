@@ -3,7 +3,7 @@ import { get } from "../../../../../lib/api";
 import { Field, showTime } from "../../../../../lib/fields";
 import { Form } from "../../../../../lib/forms";
 import { LESSON_STATUS, outcomeText } from "../../../../../lib/lessons";
-import { cancelLesson, lessonDone, lessonNoShow } from "../../../../../lib/office";
+import { approveLesson, cancelLesson, lessonDone, lessonNoShow } from "../../../../../lib/office";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,6 +21,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         {b.movedFromId && <p><a href={`/bookings/${b.movedFromId}`}>Moved from an earlier time</a></p>}
         {b.status === "CANCELLED" && <p>Cancelled by the {b.cancelledBy === "STUDENT" ? "student" : "school"}{b.cancelReason && `: ${b.cancelReason}`}</p>}
       </section>
+      {b.status === "HELD" && <div className="cols">
+        <section className="card"><h2>Confirm this lesson?</h2><p>The time is kept until you answer.</p><Form action={approveLesson.bind(null, b.id)} button="Confirm the lesson" /></section>
+        <section className="card"><h2>Say no</h2><p>The student gets the session back.</p><Form action={cancelLesson.bind(null, b.id, "SCHOOL", "FREE")} button="Refuse" quiet><Field label="Reason (the student can see it)" name="reason" max={300} /></Form></section>
+      </div>}
       {open && !lesson && <section className="card"><h2>Change</h2><p><a className="button" href={move("SCHOOL")}>Move it</a></p><p>To finish or cancel it, open the order on <a href={`/students/${b.student.id}`}>the student&rsquo;s page</a>.</p></section>}
       {open && lesson && started && <div className="cols">
         <section className="card"><h2>The lesson took place</h2>

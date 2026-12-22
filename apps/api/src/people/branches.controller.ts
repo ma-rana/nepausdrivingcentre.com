@@ -16,6 +16,9 @@ export class BranchesController {
     return Overview.parse(await this.db.inSchool(schoolId, async (tx) => ({
       usage: await usage(tx, schoolId),
       waitingForApproval: await tx.student.count({ where: { schoolId, status: "PENDING" } }),
+      lessonsWaiting: (await tx.booking.findMany({
+        where: { schoolId, status: "HELD", holdReason: "APPROVAL" }, orderBy: { startsAt: "asc" }, take: 50, include: { branch: true, student: { include: { user: { select: { name: true } } } } },
+      })).map((b) => ({ id: b.id, startsAt: b.startsAt.toISOString(), timeZone: b.branch.timeZone, student: b.student.user.name })),
       expiring: (await expiring(tx, schoolId)).map((e) => ({ ...e, days: daysBetween(branchToday(e.timeZone), e.expiresOn) })),
     })));
   }

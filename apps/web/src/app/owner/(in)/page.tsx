@@ -1,6 +1,6 @@
 import { Overview } from "@lms/shared";
 import { get, me } from "../../../lib/api";
-import { showDate } from "../../../lib/fields";
+import { showDate, showTime } from "../../../lib/fields";
 
 const USAGE = { INSTRUCTORS: "Instructors", ACTIVE_STUDENTS: "Active students", BRANCHES: "Branches" } as const;
 const KIND = { INSTRUCTOR_LICENCE: "Instructor licence", CAR_REGISTRATION: "Car registration", CAR_INSURANCE: "Car insurance" } as const;
@@ -11,6 +11,9 @@ export default async function Page() {
     <>
       <h1>Welcome, {name}</h1>
       {o.waitingForApproval > 0 && <p className="notice"><a href="/students?status=PENDING">{o.waitingForApproval} waiting for approval</a></p>}
+      {o.lessonsWaiting.length > 0 && <section className="card"><h2>Lessons to confirm</h2><ul className="plain">{o.lessonsWaiting.map((l) => (
+        <li key={l.id}><a href={`/bookings/${l.id}`}>{showTime(l.startsAt, l.timeZone)}</a>: {l.student}</li>
+      ))}</ul></section>}
       <div className="cols">
         <section className="card"><h2>Ending soon</h2>
           {o.expiring.length === 0 ? <p>No licence, registration or insurance ends in the next 60 days.</p> : (
