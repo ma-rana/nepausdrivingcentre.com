@@ -19,6 +19,7 @@ ACCESS_TOKEN_SECRET=$(r)
 TOTP_ENCRYPTION_KEY=$(openssl rand -base64 32)
 WEB_TO_API_SECRET=$(r)
 EMAIL_TRANSPORT=provider
+RESEND_API_KEY=not-a-real-key
 EMAIL_FROM=no-reply@example.test
 X
 export COMPOSE_FILE=ops/docker-compose.yml

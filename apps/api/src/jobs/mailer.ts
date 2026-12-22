@@ -4,6 +4,7 @@ import type { Env } from "../env";
 import type { UserTokenPurpose } from "../generated/prisma/client";
 import { hashToken, newToken } from "../auth/secrets";
 import { Schools } from "../school/schools";
+import { EmailRefused, viaResend, viaSmtp2go, type Message } from "./email-providers";
 import type { EmailJob, NotificationJob } from "./jobs";
 
 const HOUR = 3_600_000;
@@ -32,12 +33,11 @@ const TEXT = {
   }),
 };
 
-export interface Message { to: string; subject: string; text: string }
-
 @Injectable()
 export class Mailer {
   /** Development and tests only. */
   readonly sent: Message[] = [];
+  private readonly log = new Logger("Email");
 
   constructor(
     @Inject(ENV) private readonly env: Env,
@@ -71,19 +71,38 @@ export class Mailer {
     const n = await this.db.inSchool(schoolId, (tx) => tx.notification.findFirst({
       where: { schoolId, id: notificationId, sentAt: null, user: { status: "ACTIVE" } }, include: { school: { select: { name: true } }, user: { select: { email: true } } } }));
     if (!n) return;
-    await this.deliver({ to: n.user.email, subject: n.title, text: `${n.body}\n\n${n.school.name}` });
+    await this.deliver({ to: n.user.email, subject: n.title, text: `${n.body}\n\n${n.school.name}` }, n.id);
     await this.db.inSchool(schoolId, (tx) => tx.notification.updateMany({ where: { schoolId, id: n.id }, data: { sentAt: new Date() } }));
   }
 
-  async deliver(message: Message): Promise<void> {
+  async deliver(message: Message, onceKey?: string): Promise<void> {
     if (this.env.EMAIL_TRANSPORT === "console") {
       this.sent.push(message);
       if (this.env.NODE_ENV === "development") {
-        new Logger("Email").log(`To: ${message.to}\nSubject: ${message.subject}\n\n${message.text}`);
+        this.log.log(`To: ${message.to}\nSubject: ${message.subject}\n\n${message.text}`);
       }
       return;
     }
-    // Open question O8: choose the provider, then add it here.
-    throw new Error("No email provider has been chosen yet");
+    try {
+      return await viaResend(this.env, message, onceKey);
+    } catch (e) {
+      // After no answer the first email may still arrive. Two are better than none.
+      if (!(e instanceof EmailRefused) || !this.env.SMTP2GO_API_KEY) throw e;
+      this.log.warn(`${e.message}. Using the backup`);
+      await viaSmtp2go(this.env, message);
+      await this.tellBackupUsed(e.message);
+    }
+  }
+
+  /** Once a day: the backup hides the problem, and it has limits of its own. */
+  private async tellBackupUsed(reason: string): Promise<void> {
+    try {
+      const mark = { provider: "alert", eventId: `email-backup:${new Date().toISOString().slice(0, 10)}` };
+      if (!(await this.db.withoutSchool.webhookEvent.createMany({ data: mark, skipDuplicates: true })).count) return;
+      const admins = await this.db.platform.platformAdmin.findMany({ where: { status: "ACTIVE" }, select: { email: true } });
+      for (const { email } of admins) await viaSmtp2go(this.env, { to: email, subject: "Emails are using the backup provider", text: `${reason}.\n\nEmails still go out through SMTP2GO, but only up to its limits. Check the Resend account: its free plan stops at 100 emails a day.` });
+    } catch (e) { // the email itself was sent, so this must not send it again
+      this.log.warn(`Could not tell the admins about the backup: ${e instanceof Error ? e.name : "error"}`);
+    }
   }
 }
