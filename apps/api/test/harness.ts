@@ -1,6 +1,7 @@
 // Starts the real API against the lms_test database, connected as lms_app like the live system.
 import "reflect-metadata";
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Secret, TOTP } from "otpauth";
 import { hashPassword } from "../src/auth/secrets";
@@ -21,7 +22,7 @@ const testDb = (url: string | undefined) => {
 };
 
 export const env = readEnv({
-  ...process.env, NODE_ENV: "test", EMAIL_TRANSPORT: "console",
+  ...process.env, NODE_ENV: "test", EMAIL_TRANSPORT: "console", FILES_DIR: fileURLToPath(new URL("../../../.local/test-files", import.meta.url)),
   DATABASE_URL: testDb(process.env.DATABASE_URL), PLATFORM_DATABASE_URL: testDb(process.env.PLATFORM_DATABASE_URL),
 });
 export const PASSWORD = "correct-horse-battery";

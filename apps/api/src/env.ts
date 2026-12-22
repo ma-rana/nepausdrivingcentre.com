@@ -1,5 +1,6 @@
 // Import `env` instead of reading process.env. The API refuses to start when a value is missing.
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 const secret = z.string().min(32).refine((v) => !v.includes("CHANGE_ME"), "still the example value");
@@ -23,6 +24,8 @@ const Env = z
     EMAIL_FROM: z.string().min(3),
     PUSH_TRANSPORT: z.enum(["console", "expo"]).default("console"),
     EXPO_ACCESS_TOKEN: optional,
+    /** Private photos. A folder that is backed up and that no web server shows. */
+    FILES_DIR: z.string().min(1).default(fileURLToPath(new URL("../../../.local/files", import.meta.url))),
     STRIPE_SECRET_KEY: optional,
     STRIPE_WEBHOOK_SECRET: optional,
   })

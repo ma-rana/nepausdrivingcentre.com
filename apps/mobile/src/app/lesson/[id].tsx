@@ -1,9 +1,10 @@
-import { BookingView, ChangeOutcomeView, Ok } from "@lms/shared";
+import { BookingView, ChangeOutcomeView, Ok, ReportAnswer } from "@lms/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Linking } from "react-native";
 import { api, get, getKept, Refused, useOffline } from "../../lib/api";
 import { outcomeText } from "../../lib/outcome";
+import { Report } from "../../lib/report";
 import { useMe } from "../../lib/session";
 import { findKeptLesson } from "../../lib/store";
 import { showTime, showWhen, STATUS } from "../../lib/show";
@@ -23,10 +24,11 @@ export default function Lesson() {
   const { data, error, again } = useLoad(async () => {
     const lesson = await getKept(BookingView, `/bookings/${id}`).catch((e) => fromLists(id, e));
     const waiting = lesson.status === "CONFIRMED" && lesson.type === "LESSON" && Date.parse(lesson.startsAt) > Date.now();
-    return { lesson, outcome: waiting ? await get(ChangeOutcomeView, `/bookings/${id}/change-preview`).catch((e) => { if (e instanceof Refused && e.code === "OFFLINE") return null; throw e; }) : null };
+    const report = lesson.status === "COMPLETED" && lesson.type === "LESSON" ? (await getKept(ReportAnswer, `/bookings/${id}/report`).catch((e) => { if (e instanceof Refused && e.code === "OFFLINE") return { report: null }; throw e; })).report : null;
+    return { lesson, report, outcome: waiting ? await get(ChangeOutcomeView, `/bookings/${id}/change-preview`).catch((e) => { if (e instanceof Refused && e.code === "OFFLINE") return null; throw e; }) : null };
   }, [id]);
   if (!data) return <Loading error={error} again={again} />;
-  const { lesson: l, outcome } = data, started = Date.parse(l.startsAt) <= Date.now();
+  const { lesson: l, outcome, report } = data, started = Date.parse(l.startsAt) <= Date.now();
   const after = (path: string, body: object) => run(async () => { await api(Ok, "POST", `/bookings/${id}/${path}`, body); await again(); });
   const cancel = () => run(async () => {
     try {
@@ -63,8 +65,12 @@ export default function Lesson() {
           </>
         ) : <Button quiet label="Cancel it" onPress={() => setAsking(true)} />}
       </Card>}
+      {report && <Report id={l.id} report={report} student={student} again={again} />}
+      {!student && !report && l.type === "LESSON" && ((l.status === "CONFIRMED" && Date.parse(l.startsAt) - Date.now() < 86_400_000) || (l.status === "COMPLETED" && !offline)) && (
+        <Button label={l.status === "COMPLETED" ? "Write the lesson notes" : "Teach this lesson"} onPress={() => router.push(`/teach/${l.id}`)} />
+      )}
       {l.status === "CONFIRMED" && l.type === "TEST" && <Card><T>To change a driving test, call the school.</T></Card>}
-      {!student && !offline && started && l.status === "CONFIRMED" && l.type === "LESSON" && <Card title="After the lesson">
+      {!student && !offline && started && l.status === "CONFIRMED" && l.type === "LESSON" && <Card title="Without lesson notes">
         <Input label="Minutes lost because you were late" value={lost} onChangeText={setLost} keyboardType="number-pad" placeholder="0" hint="They go back to the student" />
         <Button label="The lesson is done" onPress={() => after("complete", { lostMinutes: Number(lost || 0) })} />
         <Button quiet label="The student did not come" onPress={() => after("no-show", {})} />

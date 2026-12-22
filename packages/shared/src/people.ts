@@ -21,7 +21,7 @@ export const STUDENT_TRANSITIONS: Transitions<StudentStatus> = {
 };
 
 // --- Branches ---
-const STATES = ["WA", "VIC"] as const;
+export const STATES = ["WA", "VIC"] as const;
 export const STATE_TIME_ZONES = { WA: "Australia/Perth", VIC: "Australia/Melbourne" } as const satisfies Record<(typeof STATES)[number], string>;
 
 export const BranchInput = z.strictObject({

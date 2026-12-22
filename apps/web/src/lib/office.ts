@@ -36,6 +36,15 @@ export const addLearnerRule = async (b: string, _: FormState, f: F) => send("POS
   requiredHours: Number(text(f, "requiredHours")), nightHours: Number(text(f, "nightHours")), underAge: Number(text(f, "underAge")),
 });
 
+// --- Skills, lesson cards and questions ---
+const lines = (f: F, name: string) => text(f, name).split("\n").map((l) => l.trim()).filter(Boolean);
+export const addDraftCards = async () => send("POST", "/lesson-cards/starter");
+export const addSkill = async (position: number, _: FormState, f: F) => send("POST", "/skills", { name: text(f, "name"), position });
+export const saveSkill = async (s: string, _: FormState, f: F) => send("PUT", `/skills/${id(s)}`, { name: text(f, "name"), position: Number(text(f, "position")), active: text(f, "active") === "yes" });
+export const saveCard = async (skillId: string, state: string, _: FormState, f: F) => send("POST", "/lesson-cards", { skillId, state, steps: lines(f, "steps"), ...texts(f, "goal", "commonMistake", "safetyCheck", "note") });
+export const saveQuestion = async (q: string | null, skillId: string, state: string, _: FormState, f: F) =>
+  send(q ? "PUT" : "POST", q ? `/questions/${id(q)}` : "/questions", { skillId, state, wrong: lines(f, "wrong"), ...texts(f, "text", "right", "explanation") });
+
 // --- Checklist ---
 export const answerChecklist = async (item: string, status: string, _: FormState, f: F) => send("POST", `/checklist/${id(item)}/status`, { status, note: text(f, "note") });
 

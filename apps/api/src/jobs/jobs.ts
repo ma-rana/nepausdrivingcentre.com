@@ -16,7 +16,7 @@ export interface NotificationJob {
   notificationId: string;
 }
 
-export interface ReminderJob { schoolId: string; bookingId: string; kind: "FIRST" | "LAST" }
+export interface ReminderJob { schoolId: string; bookingId: string; kind: "FIRST" | "LAST" | "QUIZ" }
 /** Expo's receipt number, and the phone it was for. */
 export interface ReceiptJob { schoolId: string; tickets: { ticket: string; phoneId: string }[] }
 

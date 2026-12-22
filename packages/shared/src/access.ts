@@ -22,6 +22,11 @@ export const PERMISSIONS = {
   "policy.override": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" },
   "availability.set": { STUDENT: "NONE", INSTRUCTOR: "OWN", OWNER: "ALL" },
   "progress.write": { STUDENT: "NONE", INSTRUCTOR: "ASSIGNED", OWNER: "ALL" },
+  "cards.view": { STUDENT: "OWN", INSTRUCTOR: "OWN", OWNER: "ALL" }, // their own state; students only what is published
+  "cards.manage": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" },
+  "cards.check": { STUDENT: "NONE", INSTRUCTOR: "OWN", OWNER: "NONE" }, // a licensed instructor of that state, nobody else
+  "cards.read": { STUDENT: "OWN", INSTRUCTOR: "NONE", OWNER: "NONE" },
+  "quiz.answer": { STUDENT: "OWN", INSTRUCTOR: "NONE", OWNER: "NONE" },
   "packages.buy": { STUDENT: "OWN", INSTRUCTOR: "NONE", OWNER: "NONE" },
   "payments.record": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" }, // cash, bank transfer
   "credits.adjust": { STUDENT: "NONE", INSTRUCTOR: "NONE", OWNER: "ALL" }, // reason required

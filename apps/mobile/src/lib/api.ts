@@ -24,12 +24,12 @@ let access: { token: string; until: number } | null = null;
 let onEnd: () => void = () => {};
 export const whenLoginEnds = (f: () => void) => { onEnd = f; };
 
-async function request(method: string, path: string, body: unknown, token?: string): Promise<{ status: number; json: unknown }> {
+async function request(method: string, path: string, body: unknown, token?: string, jpeg?: Uint8Array<ArrayBuffer>): Promise<{ status: number; json: unknown }> {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15_000);
   try {
     const res = await fetch(config.apiUrl + path, {
-      method, signal: stop.signal, body: body === undefined ? undefined : JSON.stringify(body),
-      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      method, signal: stop.signal, body: jpeg ?? (body === undefined ? undefined : JSON.stringify(body)),
+      headers: { "content-type": jpeg ? "image/jpeg" : "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
     });
     setOffline(false);
     return { status: res.status, json: await res.json().catch(() => null) };
@@ -77,10 +77,10 @@ export async function open<S extends z.ZodType>(schema: S, method: string, path:
   if (res.status >= 400) throw refusal(res);
   return schema.parse(res.json);
 }
-export async function api<S extends z.ZodType>(schema: S, method: string, path: string, body?: unknown): Promise<z.output<S>> {
+export async function api<S extends z.ZodType>(schema: S, method: string, path: string, body?: unknown, jpeg?: Uint8Array<ArrayBuffer>): Promise<z.output<S>> {
   const token = access && access.until > Date.now() ? access.token : await renew();
-  let res = await request(method, path, body, token);
-  if (res.status === 401) res = await request(method, path, body, await renew());
+  let res = await request(method, path, body, token, jpeg);
+  if (res.status === 401) res = await request(method, path, body, await renew(), jpeg);
   if (res.status >= 400) throw refusal(res);
   return schema.parse(res.json);
 }

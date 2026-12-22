@@ -1,5 +1,5 @@
 import { BookingList, Ok, StudentDetail } from "@lms/shared";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Linking } from "react-native";
 import { api, get } from "../../lib/api";
@@ -19,6 +19,7 @@ export default function Student() {
     <Screen refresh={again}>
       <T kind="title">{s.name}</T>
       {s.phone && <Button quiet label={`Call ${s.phone}`} onPress={() => Linking.openURL(`tel:${s.phone!.replace(/[^\d+]/g, "")}`)} />}
+      <Button quiet label="Driving progress" onPress={() => router.push(`/progress/${id}`)} />
       <Card title="Learner licence">
         <T>{s.licenceExpiresOn ? `Checked. It ends on ${showDate(s.licenceExpiresOn)} ${s.licenceExpiresOn.slice(0, 4)}.` : "Not checked yet."}</T>
         <T kind="soft">Look at the licence. Do not write down its number or take a photo.</T>

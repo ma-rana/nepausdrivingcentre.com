@@ -24,6 +24,14 @@ export async function readCopy(path: string): Promise<unknown> {
 export async function removeCopies() {
   await AsyncStorage.multiRemove((await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(SAVED)));
 }
+// Lesson notes that were not sent yet. They stay when a login ends by itself, and only the same person can send them.
+const DRAFT = "draft:";
+export const saveDraft = (userId: string, id: string, value: unknown) => AsyncStorage.setItem(`${DRAFT}${userId}:${id}`, JSON.stringify(value));
+export const removeDraft = (userId: string, id: string) => AsyncStorage.removeItem(`${DRAFT}${userId}:${id}`);
+export async function readDrafts(userId: string): Promise<{ id: string; value: unknown }[]> {
+  const start = `${DRAFT}${userId}:`, keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(start));
+  return Promise.all(keys.map(async (k) => ({ id: k.slice(start.length), value: JSON.parse((await AsyncStorage.getItem(k)) ?? "null") as unknown })));
+}
 export async function findKeptLesson(id: string): Promise<unknown> {
   for (const key of await AsyncStorage.getAllKeys()) {
     if (!key.startsWith(SAVED) || !key.includes("/bookings")) continue;

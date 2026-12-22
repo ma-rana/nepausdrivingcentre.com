@@ -23,6 +23,9 @@ import { InstructorsController } from "./people/instructors.controller";
 import { StudentsController } from "./people/students.controller";
 import { Holds } from "./booking/holds";
 import { ChecklistController } from "./school/checklist.controller";
+import { ContentController } from "./progress/content.controller";
+import { ProgressController } from "./progress/progress.controller";
+import { Sketches } from "./progress/sketches";
 import { SettingsController } from "./school/settings.controller";
 import { SchoolController } from "./school/school.controller";
 import { Schools } from "./school/schools";
@@ -35,12 +38,12 @@ export class AppModule {
   static with(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController, BookingsController, ShopController, MessagesController, SettingsController, ChecklistController],
+      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController, BookingsController, ShopController, MessagesController, SettingsController, ChecklistController, ContentController, ProgressController],
       providers: [
         { provide: ENV, useValue: env },
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
-        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, Push, LessonMessages, ExpiryWarnings, Bookings, Holds, Deletion,
+        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, Push, LessonMessages, ExpiryWarnings, Bookings, Holds, Deletion, Sketches,
       ],
     };
   }

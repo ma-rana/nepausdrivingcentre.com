@@ -1,9 +1,10 @@
 // Tells the student and the instructor about a lesson. Phones show these texts on a locked screen, so
 // they hold a time and nothing private: no names, no address, no reason.
 import { Inject, Injectable } from "@nestjs/common";
-import { formatAud, type BranchTimeZone, type ChangeOutcome } from "@lms/shared";
+import { addDays, branchTimeToUtc, branchToday, formatAud, type BranchTimeZone, type ChangeOutcome } from "@lms/shared";
 import { Database, type Tx } from "../core/database";
 import { Jobs, type ReminderJob } from "../jobs/jobs";
+import { nextCard } from "../progress/content";
 import { loadSettings, type Settings } from "../school/settings";
 
 const HOUR = 3_600_000;
@@ -54,15 +55,35 @@ export class LessonMessages {
     await this.send(tx, l, "RELEASED", [{ userId: await this.studentOf(tx, l), title: `Lesson not confirmed: ${sayWhen(l.startsAt, timeZone)}`, body: `${body} Your session came back.` }]);
   }
 
+  /** After the lesson. The words of the instructor stay in the app. */
+  async feedback(tx: Tx, l: Lesson): Promise<void> {
+    await this.send(tx, l, "FEEDBACK", [{ userId: await this.studentOf(tx, l), title: "Your lesson notes are ready", body: "Open the app to see how each skill went and what comes next." }]);
+  }
+  /** A skipped quiz goes to the phone at 6 pm on the branch's clock, or the next day when it is already late. */
+  async planQuiz(tx: Tx, l: Lesson, timeZone: BranchTimeZone, now = new Date()): Promise<void> {
+    const today = branchToday(timeZone, now), evening = (d: string) => branchTimeToUtc(d, "18:00", timeZone)!;
+    const at = now.getTime() > evening(today).getTime() + 3 * HOUR ? evening(addDays(today, 1)) : evening(today);
+    await this.jobs.planReminder(tx, { schoolId: l.schoolId, bookingId: l.id, kind: "QUIZ" }, at > now ? at : now);
+  }
+  private async quizWaiting(tx: Tx, schoolId: string, bookingId: string): Promise<void> {
+    const open = await tx.sessionQuizAnswer.count({ where: { schoolId, answer: null, quiz: { report: { bookingId } } } });
+    if (!open) return;
+    const l = await tx.booking.findFirstOrThrow({ where: { schoolId, id: bookingId } });
+    await this.send(tx, l, "QUIZ", [{ userId: await this.studentOf(tx, l), title: "Quick quiz from your lesson", body: "It takes about 2 minutes. You do not have to do it, and it changes nothing." }]);
+  }
+
   /** Looks at the lesson again: it may have been moved or cancelled since the reminder was planned. */
   async remind({ schoolId, bookingId, kind }: ReminderJob): Promise<void> {
     await this.db.inSchool(schoolId, async (tx) => {
-      const l = await tx.booking.findFirst({ where: { schoolId, id: bookingId, status: "CONFIRMED", startsAt: { gt: new Date() } }, include: { branch: { select: { timeZone: true } } } });
+      if (kind === "QUIZ") return this.quizWaiting(tx, schoolId, bookingId);
+      const l = await tx.booking.findFirst({ where: { schoolId, id: bookingId, status: "CONFIRMED", startsAt: { gt: new Date() } }, include: { branch: { select: { timeZone: true } }, student: { include: { branch: true } } } });
       if (!l) return;
       const { lastReminderHours } = await loadSettings(tx, schoolId, l.branchId);
       // The worker was stopped for a while: the last reminder is enough.
       if (kind === "FIRST" && lastReminderHours && l.startsAt.getTime() - Date.now() <= lastReminderHours * HOUR) return;
-      await this.tell(tx, l, `REMINDER_${kind}`, `Reminder: ${thing(l).toLowerCase()} on ${sayWhen(l.startsAt, l.branch.timeZone)}`, `The time is ${city(l.branch.timeZone)}. Open the app to see the details.`);
+      const card = l.type === "LESSON" ? await nextCard(tx, schoolId, l.student) : null;
+      const body = `The time is ${city(l.branch.timeZone)}. Open the app to see the details.`;
+      await this.tell(tx, l, `REMINDER_${kind}`, `Reminder: ${thing(l).toLowerCase()} on ${sayWhen(l.startsAt, l.branch.timeZone)}`, body, card && !card.read ? `${body} Please read the short lesson card first: it takes 2 minutes.` : body);
     });
   }
 

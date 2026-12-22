@@ -19,10 +19,10 @@ function Screens() {
       <Stack.Protected guard={role === null} redirectTo={home}><Stack.Screen name="(auth)" options={{ headerShown: false }} /></Stack.Protected>
       <Stack.Protected guard={role === "STUDENT"} redirectTo={home}><Stack.Screen name="(student)" options={{ headerShown: false }} /></Stack.Protected>
       <Stack.Protected guard={role === "INSTRUCTOR"} redirectTo={home}>
-        <Stack.Screen name="(teacher)" options={{ headerShown: false }} /><Stack.Screen name="student/[id]" options={{ title: "Student" }} />
+        <Stack.Screen name="(teacher)" options={{ headerShown: false }} /><Stack.Screen name="student/[id]" options={{ title: "Student" }} /><Stack.Screen name="teach/[id]" options={{ title: "Teach the lesson" }} /><Stack.Screen name="check-cards" options={{ title: "Check lesson cards" }} />
       </Stack.Protected>
       <Stack.Protected guard={role !== null} redirectTo={home}>
-        <Stack.Screen name="lesson/[id]" options={{ title: "Lesson" }} /><Stack.Screen name="messages" options={{ title: "Messages" }} /><Stack.Screen name="delete-account" options={{ title: "Delete my account" }} /><Stack.Screen name="policies" options={{ title: "Policies" }} /><Stack.Screen name="lesson/move" options={{ title: "Move the lesson" }} />
+        <Stack.Screen name="lesson/[id]" options={{ title: "Lesson" }} /><Stack.Screen name="cards" options={{ title: "Lesson cards" }} /><Stack.Screen name="card/[id]" options={{ title: "Lesson card" }} /><Stack.Screen name="progress/[id]" options={{ title: "Driving progress" }} /><Stack.Screen name="messages" options={{ title: "Messages" }} /><Stack.Screen name="delete-account" options={{ title: "Delete my account" }} /><Stack.Screen name="policies" options={{ title: "Policies" }} /><Stack.Screen name="lesson/move" options={{ title: "Move the lesson" }} />
       </Stack.Protected>
     </Stack>
     </>

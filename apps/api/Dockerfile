@@ -12,7 +12,10 @@ COPY packages/shared packages/shared
 COPY apps/api apps/api
 WORKDIR /app/apps/api
 RUN MIGRATE_DATABASE_URL=postgresql://build@localhost/build npx prisma generate
-ENV NODE_ENV=production API_HOST=0.0.0.0
+ENV NODE_ENV=production API_HOST=0.0.0.0 FILES_DIR=/files
+# Private photos, on a volume shared by the API and the worker
+RUN mkdir /files && chown node:node /files && chmod 700 /files
+VOLUME /files
 USER node
 EXPOSE 4300
 CMD ["node", "--import", "tsx", "src/main.ts"]

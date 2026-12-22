@@ -16,8 +16,13 @@ trap 'rm -f "$FILE.part"' EXIT
 $DUMP | gpg --batch --yes --trust-model always --encrypt --recipient "$BACKUP_KEY" --output "$FILE.part"
 [ "$(wc -c < "$FILE.part")" -gt 10000 ] || { echo "The backup is too small" >&2; exit 1; }
 mv "$FILE.part" "$FILE"
-if [ -n "${BACKUP_UPLOAD:-}" ]; then ${BACKUP_UPLOAD//\{\}/$FILE}; else echo "Not uploaded: BACKUP_UPLOAD is not set" >&2; fi
+# Photos of sketches: the whole folder, encrypted in the same way.
+PHOTOS="${FILE%.dump.gpg}.files.tar.gpg"
+${BACKUP_FILES:-docker compose -f ops/docker-compose.yml exec -T api tar -C /files -cf - .} | gpg --batch --yes --trust-model always --encrypt --recipient "$BACKUP_KEY" --output "$PHOTOS"
+for f in "$FILE" "$PHOTOS"; do
+  if [ -n "${BACKUP_UPLOAD:-}" ]; then ${BACKUP_UPLOAD//\{\}/$f}; else echo "Not uploaded: BACKUP_UPLOAD is not set" >&2; fi
+done
 # Two days stay here. The storage keeps 14 daily and 6 monthly copies by its own rules.
-find "$DIR" -name 'lms-*.dump.gpg' -mtime +2 -delete
+find "$DIR" -name 'lms-*.gpg' -mtime +2 -delete
 [ -z "${BACKUP_PING:-}" ] || curl -fsS -m 10 "$BACKUP_PING" > /dev/null # tells the outside service that it worked
 echo "$FILE"

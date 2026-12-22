@@ -36,4 +36,5 @@ ok() { for _ in $(seq "$2"); do curl -fsS "$1" "${@:3}" > /dev/null 2>&1 && { ec
 ok http://127.0.0.1:4300/health 30
 ok http://127.0.0.1:3400/login 30 -H "Host: portal.example.org"
 ok http://127.0.0.1:4300/health/worker 60 # its first job comes within a minute
+docker compose exec -T api sh -c "touch /files/test && tar -C /files -cf - ." | tar -t | grep -q test && echo "ok private files"
 docker compose exec -T db pg_dump -U postgres -Fc lms > /tmp/lms.dump && test -s /tmp/lms.dump

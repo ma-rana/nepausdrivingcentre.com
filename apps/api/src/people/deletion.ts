@@ -9,6 +9,7 @@ import { Database, type Tx } from "../core/database";
 import { AppError, notAllowed } from "../core/errors";
 import { RateLimit } from "../core/rate-limit";
 import { writeAudit, writeSecurityEvent } from "../core/records";
+import { Sketches } from "../progress/sketches";
 import { Jobs } from "../jobs/jobs";
 import { actor } from "./common";
 
@@ -16,7 +17,7 @@ import { actor } from "./common";
 export class Deletion {
   constructor(
     @Inject(Database) private readonly db: Database, @Inject(Sessions) private readonly sessions: Sessions, @Inject(Bookings) private readonly bookings: Bookings,
-    @Inject(RateLimit) private readonly limits: RateLimit, @Inject(Jobs) private readonly jobs: Jobs,
+    @Inject(RateLimit) private readonly limits: RateLimit, @Inject(Jobs) private readonly jobs: Jobs, @Inject(Sketches) private readonly sketches: Sketches,
   ) {}
 
   /** What the person is about to lose. */
@@ -38,7 +39,9 @@ export class Deletion {
     await this.limits.hit("twoStep", schoolId, userId, "delete");
     const user = await this.db.inSchool(schoolId, (tx) => tx.user.findFirstOrThrow({ where: { schoolId, id: userId } }));
     if (!(await checkPassword(user.passwordHash, password))) throw new AppError(403, "WRONG_PASSWORD", "The password is not correct");
+    const photos: string[] = [];
     await this.db.inSchool(schoolId, async (tx) => {
+      photos.length = 0;
       const { studentId } = await this.state(tx, who);
       await lockStudent(tx, schoolId, studentId);
       await this.bookings.endAll(tx, who, studentId);
@@ -49,6 +52,10 @@ export class Deletion {
         status: "LEFT", instructorId: null, emergencyName: null, emergencyPhone: null, guardianName: null, guardianPhone: null, officeNotes: null, licenceExpiresOn: null,
       } });
       await tx.booking.updateMany({ where: { schoolId, studentId, cancelReason: { not: null } }, data: { cancelReason: null } }); // the student's own words
+      // What instructors wrote may name the person. The ratings stay as numbers.
+      const reports = { schoolId, booking: { studentId } };
+      photos.push(...(await tx.lessonReport.findMany({ where: { ...reports, sketchKey: { not: null } } })).map((r) => r.sketchKey!));
+      await tx.lessonReport.updateMany({ where: reports, data: { feedback: null, sketchKey: null } });
       await tx.notification.deleteMany({ where: { schoolId, userId } });
       await tx.userToken.deleteMany({ where: { schoolId, userId } });
       await this.sessions.end(tx, schoolId, { userId }); // and the phones
@@ -64,5 +71,6 @@ export class Deletion {
       })) });
       for (const n of added) await this.jobs.sendNotification(tx, { schoolId, notificationId: n.id });
     });
+    for (const key of photos) await this.sketches.remove(schoolId, key); // only after the change is certain
   }
 }

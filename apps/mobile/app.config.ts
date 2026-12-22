@@ -19,7 +19,8 @@ const config: ExpoConfig = {
   // The login is kept on this phone only, never in a cloud backup.
   android: { package: s.androidPackage, allowBackup: false },
   web: { bundler: "metro", output: "single" }, // for testing on a computer only
-  plugins: ["expo-router", "expo-secure-store", "expo-notifications"],
+  plugins: ["expo-router", "expo-secure-store", "expo-notifications",
+    ["expo-image-picker", { photosPermission: "Choose a photo of a sketch from your lesson.", cameraPermission: "Take a photo of a sketch from your lesson.", microphonePermission: false }]],
   extra: {
     school: s.school ?? { id: s.schoolId }, apiUrl: process.env.API_URL_FOR_APP ?? s.apiUrl, design: s.design, colours: s.colours,
     ...(s.easProjectId ? { eas: { projectId: s.easProjectId } } : {}),

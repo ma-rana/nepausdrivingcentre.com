@@ -11,3 +11,4 @@ export * from "./settings";
 export * from "./slots";
 export * from "./bookings";
 export * from "./checklist";
+export * from "./progress";

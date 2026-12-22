@@ -1,6 +1,7 @@
 import { addDays, Calendar } from "@lms/shared";
 import { useState } from "react";
 import { get, getKept, Refused, useOffline } from "../../lib/api";
+import { Unsent } from "../../lib/drafts";
 import { LessonLink } from "../../lib/parts";
 import { showDate } from "../../lib/show";
 import { Button, Card, Choice, Loading, Row, Screen, T, useLoad } from "../../lib/ui";
@@ -24,6 +25,7 @@ export default function Lessons() {
   const days = Array.from({ length: data.span }, (_, i) => addDays(data.from, i));
   return (
     <Screen refresh={again}>
+      <Unsent />
       <Choice value={view} onChange={setView} options={[{ value: "1", label: "Day" }, { value: "7", label: "Week" }]} />
       <Row>
         <Button quiet label="Earlier" onPress={() => setFrom(addDays(data.from, -Number(view)))} /><Button quiet label="Today" onPress={() => setFrom(null)} />

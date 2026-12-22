@@ -216,7 +216,8 @@ export class Bookings {
   }
 
   /** `lostMinutes`: the instructor was late, and the time goes back to the student. */
-  async complete(who: Principal, param: string, lostMinutes: number): Promise<void> {
+  /** `also` runs in the same transaction, for the lesson report. */
+  async complete(who: Principal, param: string, lostMinutes: number, also?: (tx: Tx, booking: Loaded) => Promise<void>): Promise<void> {
     await this.db.inSchool(who.schoolId, async (tx) => {
       const { schoolId } = who;
       const booking = await this.findLocked(tx, who, param);
@@ -234,6 +235,7 @@ export class Bookings {
         });
       }
       await writeAudit(tx, { schoolId, actor: actor(who), action: "booking.completed", recordType: "booking", recordId: booking.id, after: { lostMinutes } });
+      await also?.(tx, booking);
     });
   }
 

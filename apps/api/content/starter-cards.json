@@ -1,0 +1,916 @@
+[
+ {
+  "skill": "Moving off and stopping",
+  "goal": "Move away from the kerb and stop again smoothly and safely.",
+  "steps": [
+   "Check the mirrors, then signal.",
+   "Look over your shoulder on the road side.",
+   "Release the parking brake and move off gently when it is clear.",
+   "To stop, check the mirrors, signal and brake early and softly.",
+   "Secure the car: brake on, then Park or neutral."
+  ],
+  "commonMistake": "Signalling and moving at the same time.",
+  "safetyCheck": "The last look before moving is over your shoulder.",
+  "notes": {
+   "WA": "Signal for at least 5 seconds before leaving the kerb.",
+   "VIC": "Signal, check mirrors and blind spots, and give way."
+  },
+  "questions": [
+   {
+    "text": "What is the last check before you leave the kerb?",
+    "right": "A look over your shoulder",
+    "wrong": [
+     "The speedometer",
+     "The inside mirror only"
+    ],
+    "why": "Mirrors do not show the blind spot",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "Who must give way when you leave the kerb?",
+    "right": "You",
+    "wrong": [
+     "Cars already on the road",
+     "Whoever is slower"
+    ],
+    "why": "You are joining their path",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "How long must you signal before leaving the kerb?",
+    "right": "At least 5 seconds",
+    "wrong": [
+     "1 second",
+     "No signal is needed"
+    ],
+    "why": "Others need time to react",
+    "states": [
+     "WA"
+    ]
+   },
+   {
+    "text": "How should you brake for a planned stop?",
+    "right": "Early and gently",
+    "wrong": [
+     "Late and hard",
+     "With the parking brake"
+    ],
+    "why": "It keeps control and warns drivers behind",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "What should you do before braking to pull over?",
+    "right": "Check the mirrors and signal",
+    "wrong": [
+     "Sound the horn",
+     "Speed up"
+    ],
+    "why": "Someone may be close behind",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   }
+  ]
+ },
+ {
+  "skill": "Steering",
+  "goal": "Keep the car steady in its lane and turn smoothly.",
+  "steps": [
+   "Set the seat so your arms are slightly bent.",
+   "Hold the wheel with both hands, one on each side.",
+   "Look well ahead to where you want to go.",
+   "Slow down before a bend, not in it.",
+   "Straighten the wheel smoothly after the turn."
+  ],
+  "commonMistake": "Looking at the bonnet or the kerb, which makes the car wander.",
+  "safetyCheck": "Look through the turn for people and cars before you steer.",
+  "notes": {
+   "WA": "",
+   "VIC": ""
+  },
+  "questions": [
+   {
+    "text": "Where should you look when steering?",
+    "right": "Well ahead, where you want to go",
+    "wrong": [
+     "At the bonnet",
+     "At the kerb"
+    ],
+    "why": "The car tends to follow your eyes",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "When should you slow down for a bend?",
+    "right": "Before the bend",
+    "wrong": [
+     "In the middle",
+     "After it"
+    ],
+    "why": "Braking in a bend can reduce grip",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "How should you hold the wheel?",
+    "right": "With both hands, one on each side",
+    "wrong": [
+     "One hand at the top",
+     "Fingertips only"
+    ],
+    "why": "It gives the best control",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "The car drifts in its lane. What helps first?",
+    "right": "Look further ahead and make small corrections",
+    "wrong": [
+     "Turn the wheel sharply",
+     "Close one eye"
+    ],
+    "why": "Big corrections make drifting worse",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "When should you adjust the seat?",
+    "right": "Before driving, while parked",
+    "wrong": [
+     "At the first red light",
+     "While moving slowly"
+    ],
+    "why": "Moving the seat can make you lose control",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   }
+  ]
+ },
+ {
+  "skill": "Mirrors and blind spots",
+  "goal": "Always know what is behind and beside you.",
+  "steps": [
+   "Set all three mirrors before you start.",
+   "Check the inside mirror often while driving.",
+   "Check mirrors before you signal, slow down or change direction.",
+   "Turn your head to check the blind spot before moving sideways.",
+   "Look back to the front quickly."
+  ],
+  "commonMistake": "Moving your eyes but not your head.",
+  "safetyCheck": "Look for motorcycles and bicycles, which hide easily.",
+  "notes": {
+   "WA": "",
+   "VIC": ""
+  },
+  "questions": [
+   {
+    "text": "What is a blind spot?",
+    "right": "An area your mirrors do not show",
+    "wrong": [
+     "The area behind a dirty window",
+     "A dark road"
+    ],
+    "why": "A whole car can be hidden there",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "How do you check a blind spot?",
+    "right": "Turn your head quickly to look",
+    "wrong": [
+     "Lean forward",
+     "Look only in the mirror"
+    ],
+    "why": "Mirrors cannot show it",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "When should you check mirrors?",
+    "right": "Before signalling, slowing or changing direction",
+    "wrong": [
+     "Only when parking",
+     "Only on freeways"
+    ],
+    "why": "Others may be close to you",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "Who is easiest to miss in a blind spot?",
+    "right": "A rider on a motorcycle or bicycle",
+    "wrong": [
+     "A bus",
+     "A truck"
+    ],
+    "why": "They are narrow and move quickly",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "When should you set the mirrors?",
+    "right": "After setting the seat, before driving",
+    "wrong": [
+     "Before setting the seat",
+     "At the first stop"
+    ],
+    "why": "The seat position changes the view",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   }
+  ]
+ },
+ {
+  "skill": "Intersections",
+  "goal": "Approach, give way and turn without surprising anyone.",
+  "steps": [
+   "Check mirrors, signal and slow down early.",
+   "Read the signs, lights and road lines.",
+   "Look right, left and right again.",
+   "Give way to people walking across the road you are turning into.",
+   "Go only when there is a clear gap and space on the other side."
+  ],
+  "commonMistake": "Rolling slowly over the line at a STOP sign.",
+  "safetyCheck": "Look for people and bicycles just before you turn.",
+  "notes": {
+   "WA": "No U-turn at traffic lights unless a sign permits it.",
+   "VIC": "Some Melbourne intersections have hook turns. Move to the left lane, signal right, wait on the far side, and turn when the lights on the road you are entering go green."
+  },
+  "questions": [
+   {
+    "text": "What must you do at a STOP sign?",
+    "right": "Stop completely, then give way",
+    "wrong": [
+     "Slow down and go if clear",
+     "Stop only if cars come"
+    ],
+    "why": "The sign always requires a full stop",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "The light turns yellow as you approach. What do you do?",
+    "right": "Stop if you can do so safely",
+    "wrong": [
+     "Speed up",
+     "Always brake hard"
+    ],
+    "why": "Yellow is a signal to stop, not to hurry",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "You are turning and someone is walking across that road. Who gives way?",
+    "right": "You",
+    "wrong": [
+     "The person walking",
+     "Whoever arrived last"
+    ],
+    "why": "Turning drivers give way to people crossing",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "Can you make a U-turn at traffic lights?",
+    "right": "Only if a sign permits it",
+    "wrong": [
+     "Yes, on any green light",
+     "Yes, if no cars come"
+    ],
+    "why": "WA bans it without a permitting sign",
+    "states": [
+     "WA"
+    ]
+   },
+   {
+    "text": "At a hook turn, which lane do you start from?",
+    "right": "The left lane, signalling right",
+    "wrong": [
+     "The right lane",
+     "The tram tracks"
+    ],
+    "why": "It keeps the centre clear for trams",
+    "states": [
+     "VIC"
+    ]
+   }
+  ]
+ },
+ {
+  "skill": "Roundabouts",
+  "goal": "Enter, drive around and leave a roundabout calmly.",
+  "steps": [
+   "Choose your lane early and slow down.",
+   "Signal left to turn left, or right to turn right. Do not signal on approach to go straight.",
+   "Give way to every vehicle already in the roundabout.",
+   "Go in when there is a safe gap, and stay in your lane.",
+   "Signal left as you leave, if possible."
+  ],
+  "commonMistake": "Thinking you only give way to cars from the right.",
+  "safetyCheck": "Check for bicycles beside you before you leave.",
+  "notes": {
+   "WA": "",
+   "VIC": "Also give way to a tram that is entering or approaching the roundabout."
+  },
+  "questions": [
+   {
+    "text": "Who do you give way to when entering?",
+    "right": "Every vehicle already in the roundabout",
+    "wrong": [
+     "Only cars on your right",
+     "Nobody"
+    ],
+    "why": "They are already using the space",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "You are going straight ahead. Do you signal on approach?",
+    "right": "No",
+    "wrong": [
+     "Yes, left",
+     "Yes, right"
+    ],
+    "why": "A signal would suggest you are turning",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "You are turning right. What do you signal on approach?",
+    "right": "Right",
+    "wrong": [
+     "Left",
+     "Nothing"
+    ],
+    "why": "It shows you are going further around",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "When should you signal left to leave?",
+    "right": "Just before your exit, if possible",
+    "wrong": [
+     "Before entering, always",
+     "After leaving"
+    ],
+    "why": "It tells waiting drivers you are leaving",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "A tram is approaching the roundabout. Who gives way?",
+    "right": "You",
+    "wrong": [
+     "The tram",
+     "Whoever is on the left"
+    ],
+    "why": "Trams have priority there",
+    "states": [
+     "VIC"
+    ]
+   }
+  ]
+ },
+ {
+  "skill": "Lane changes",
+  "goal": "Move to another lane without making anyone brake.",
+  "steps": [
+   "Check the mirrors for a gap.",
+   "Signal early.",
+   "Turn your head and check the blind spot.",
+   "Move across smoothly, keeping your speed.",
+   "Cancel the signal."
+  ],
+  "commonMistake": "Slowing down while changing lanes.",
+  "safetyCheck": "Check the blind spot again if you have waited for a gap.",
+  "notes": {
+   "WA": "",
+   "VIC": ""
+  },
+  "questions": [
+   {
+    "text": "What is the right order?",
+    "right": "Mirrors, signal, blind spot, move",
+    "wrong": [
+     "Signal, move, mirrors",
+     "Move, signal, mirrors"
+    ],
+    "why": "You find the gap, warn others, then confirm",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "Does signalling give you the right to move over?",
+    "right": "No, you must still give way",
+    "wrong": [
+     "Yes, always",
+     "Yes, after 3 seconds"
+    ],
+    "why": "A signal shows your plan, not priority",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "Can you cross a single unbroken line between lanes to change lanes?",
+    "right": "No",
+    "wrong": [
+     "Yes, if you signal",
+     "Yes, if you are quick"
+    ],
+    "why": "An unbroken line must not be crossed to change lanes",
+    "states": [
+     "WA"
+    ]
+   },
+   {
+    "text": "What should your speed do during a lane change?",
+    "right": "Stay steady",
+    "wrong": [
+     "Drop suddenly",
+     "Double"
+    ],
+    "why": "Slowing surprises drivers behind",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "There is no safe gap. What do you do?",
+    "right": "Stay in your lane and wait",
+    "wrong": [
+     "Push in slowly",
+     "Stop in your lane"
+    ],
+    "why": "You can always take the next turn",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   }
+  ]
+ },
+ {
+  "skill": "Merging",
+  "goal": "Join other traffic at a matching speed.",
+  "steps": [
+   "Look early for the merge sign and the end of your lane.",
+   "Check mirrors, signal and find a gap.",
+   "Match the speed of the traffic, within the limit.",
+   "Check the blind spot and move in smoothly.",
+   "Leave at least 2 seconds to the car in front."
+  ],
+  "commonMistake": "Stopping at the end of an entry ramp when there was time to match speed.",
+  "safetyCheck": "Look for trucks, which need longer to slow down.",
+  "notes": {
+   "WA": "",
+   "VIC": ""
+  },
+  "questions": [
+   {
+    "text": "Two lanes become one and there is no lane line. Who goes first?",
+    "right": "The vehicle that is in front",
+    "wrong": [
+     "The one on the right",
+     "The faster one"
+    ],
+    "why": "The vehicle behind gives way",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "You must cross a lane line to join. Who gives way?",
+    "right": "You",
+    "wrong": [
+     "Cars already in that lane",
+     "The slower car"
+    ],
+    "why": "You are entering their lane",
+    "states": [
+     "VIC"
+    ]
+   },
+   {
+    "text": "What speed should you aim for when joining a freeway?",
+    "right": "The speed of the traffic, within the limit",
+    "wrong": [
+     "20 km/h slower",
+     "Above the limit"
+    ],
+    "why": "A matching speed makes the gap easier to use",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "How much space should you leave in good conditions?",
+    "right": "At least 2 seconds",
+    "wrong": [
+     "Half a second",
+     "One car length"
+    ],
+    "why": "It gives you time to react",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "It starts raining. What should you do with that space?",
+    "right": "Increase it",
+    "wrong": [
+     "Reduce it",
+     "Keep it the same"
+    ],
+    "why": "Wet roads need more distance to stop",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   }
+  ]
+ },
+ {
+  "skill": "Parking",
+  "goal": "Choose a legal space and park slowly with full control.",
+  "steps": [
+   "Read the signs and check that the space is legal and big enough.",
+   "Check mirrors, signal and stop beside the front car.",
+   "Look all around, then reverse at walking speed.",
+   "Stop and look again whenever you are unsure.",
+   "Secure the car, then check for bicycles before opening the door."
+  ],
+  "commonMistake": "Reversing while looking only at a camera or one mirror.",
+  "safetyCheck": "Look through the back window and over both shoulders.",
+  "notes": {
+   "WA": "",
+   "VIC": "Do not park within 20 metres of an intersection with traffic lights, 10 metres of one without lights, or 1 metre of a fire hydrant."
+  },
+  "questions": [
+   {
+    "text": "How fast should you reverse into a space?",
+    "right": "Walking speed or slower",
+    "wrong": [
+     "Normal street speed",
+     "As fast as possible"
+    ],
+    "why": "You need time to see and stop",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "Where should you look when reversing?",
+    "right": "All around, including out the back window",
+    "wrong": [
+     "Only at the camera",
+     "Only at the kerb"
+    ],
+    "why": "Cameras do not show everything",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "What should you check before opening your door?",
+    "right": "Bicycles and cars coming past",
+    "wrong": [
+     "The fuel level",
+     "The radio"
+    ],
+    "why": "An opening door can hit a rider",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "How far from traffic lights at an intersection must you park?",
+    "right": "At least 20 metres",
+    "wrong": [
+     "5 metres",
+     "1 metre"
+    ],
+    "why": "Parked cars there block the view",
+    "states": [
+     "VIC"
+    ]
+   },
+   {
+    "text": "Someone walks behind you as you reverse. What do you do?",
+    "right": "Stop and wait",
+    "wrong": [
+     "Sound the horn and continue",
+     "Go faster"
+    ],
+    "why": "People always come first",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   }
+  ]
+ },
+ {
+  "skill": "Hill starts",
+  "goal": "Move off on a slope without rolling back.",
+  "steps": [
+   "Stop and hold the car with the parking brake.",
+   "Check mirrors, signal and check the blind spot.",
+   "**Automatic:** choose Drive and press the accelerator gently. **Manual:** find the clutch’s biting point and add a little power.",
+   "Release the parking brake when you feel the car pull.",
+   "Move away smoothly."
+  ],
+  "commonMistake": "Releasing the brake before the car is ready to pull.",
+  "safetyCheck": "Look behind before starting, and leave extra space to a car ahead on a hill.",
+  "notes": {
+   "WA": "",
+   "VIC": ""
+  },
+  "questions": [
+   {
+    "text": "What stops the car rolling back while you prepare?",
+    "right": "The parking brake",
+    "wrong": [
+     "The indicator",
+     "The horn"
+    ],
+    "why": "It holds the car while your feet move",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "When do you release the parking brake?",
+    "right": "When you feel the car start to pull",
+    "wrong": [
+     "Before pressing any pedal",
+     "After 10 metres"
+    ],
+    "why": "The engine is then holding the car",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "The car begins to roll back. What do you do first?",
+    "right": "Press the foot brake",
+    "wrong": [
+     "Turn the wheel",
+     "Change gear"
+    ],
+    "why": "Stop first, then try again",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "Why leave more space behind a car on a hill?",
+    "right": "It may roll back",
+    "wrong": [
+     "It is always faster",
+     "It uses less fuel"
+    ],
+    "why": "You need room if it moves back",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "You are ready to pull. What must you check before moving?",
+    "right": "Mirrors and blind spot",
+    "wrong": [
+     "The radio",
+     "The fuel cap"
+    ],
+    "why": "Traffic may have arrived while you prepared",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   }
+  ]
+ },
+ {
+  "skill": "Night driving",
+  "goal": "See, be seen, and adjust your speed to the dark.",
+  "steps": [
+   "Clean the windows and lights, and turn the headlights on.",
+   "Drive slowly enough to stop within the distance you can see.",
+   "Leave a bigger gap than in daylight.",
+   "Use high beam only on dark roads with nobody close ahead.",
+   "Look to the left edge of the road if lights dazzle you."
+  ],
+  "commonMistake": "Driving at the daytime speed on a dark road.",
+  "safetyCheck": "Look twice for people in dark clothes and for animals.",
+  "notes": {
+   "WA": "Use low beam when you are less than 200 metres behind a vehicle, or when an oncoming one is less than 200 metres away or has dipped its lights.",
+   "VIC": ""
+  },
+  "questions": [
+   {
+    "text": "How fast should you drive in the dark?",
+    "right": "Slowly enough to stop within what you can see",
+    "wrong": [
+     "Always at the limit",
+     "As fast as in daylight"
+    ],
+    "why": "You cannot avoid what you cannot see",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "Oncoming lights dazzle you. Where do you look?",
+    "right": "At the left edge of the road",
+    "wrong": [
+     "At the lights",
+     "At the dashboard"
+    ],
+    "why": "It keeps you in your lane",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "How close behind a vehicle must you switch to low beam?",
+    "right": "Less than 200 metres",
+    "wrong": [
+     "Less than 20 metres",
+     "Never"
+    ],
+    "why": "High beam dazzles the driver ahead",
+    "states": [
+     "WA"
+    ]
+   },
+   {
+    "text": "Why leave a bigger gap at night?",
+    "right": "It is harder to judge distance and see hazards",
+    "wrong": [
+     "Cars are heavier",
+     "Brakes are weaker"
+    ],
+    "why": "You need more time to react",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "You feel sleepy while driving. What is best?",
+    "right": "Tell the instructor and stop somewhere safe",
+    "wrong": [
+     "Open a window and continue",
+     "Drive faster"
+    ],
+    "why": "Only rest fixes tiredness",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   }
+  ]
+ },
+ {
+  "skill": "Hazard perception",
+  "goal": "See danger early and act before it becomes urgent.",
+  "steps": [
+   "Keep your eyes moving: far ahead, near, mirrors and sides.",
+   "Ask yourself what could happen next.",
+   "Slow down and cover the brake when unsure.",
+   "Keep space around the car, so you have somewhere to go.",
+   "Say the hazards aloud to your instructor for practice."
+  ],
+  "commonMistake": "Watching only the car in front.",
+  "safetyCheck": "Expect a child to follow a ball onto the road.",
+  "notes": {
+   "WA": "A learner may not drive above 100 km/h. A learner’s alcohol level must be zero.",
+   "VIC": "Stop behind a tram that has stopped at a roadside stop. Pass only when the doors are closed and the road is clear, at no more than 10 km/h. A learner’s alcohol level must be zero."
+  },
+  "questions": [
+   {
+    "text": "A ball rolls onto the road. What do you expect?",
+    "right": "A child may follow it",
+    "wrong": [
+     "Nothing more",
+     "The wind will stop"
+    ],
+    "why": "Children often run without looking",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "A parked car has a driver inside. What could happen?",
+    "right": "A door opens or the car pulls out",
+    "wrong": [
+     "Nothing can happen",
+     "It will reverse away"
+    ],
+    "why": "A person inside means it may move",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "What is the alcohol limit for a learner?",
+    "right": "Zero",
+    "wrong": [
+     "0.02",
+     "0.05"
+    ],
+    "why": "Learners must have no alcohol at all",
+    "states": [
+     "WA",
+     "VIC"
+    ]
+   },
+   {
+    "text": "What is a learner’s highest speed in WA?",
+    "right": "100 km/h",
+    "wrong": [
+     "110 km/h",
+     "80 km/h"
+    ],
+    "why": "This applies even where signs show 110",
+    "states": [
+     "WA"
+    ]
+   },
+   {
+    "text": "A tram has stopped at a roadside stop, with doors open. What do you do?",
+    "right": "Stop behind the back of the tram",
+    "wrong": [
+     "Pass slowly",
+     "Sound the horn and pass"
+    ],
+    "why": "People may be stepping onto the road",
+    "states": [
+     "VIC"
+    ]
+   }
+  ]
+ }
+]

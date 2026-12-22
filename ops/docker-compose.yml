@@ -30,6 +30,7 @@ services:
     image: lms-api:${RELEASE:-local}
     build: { context: .., dockerfile: apps/api/Dockerfile }
     ports: ["127.0.0.1:4300:4300"]
+    volumes: [files:/files]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4300/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 15s
@@ -39,6 +40,7 @@ services:
     <<: *app
     image: lms-api:${RELEASE:-local}
     command: ["node", "--import", "tsx", "src/worker.ts"]
+    volumes: [files:/files]
 
   web:
     <<: *app
@@ -57,6 +59,7 @@ services:
 
 volumes:
   db:
+  files:
 
 secrets:
   pg_superuser: { file: ../secrets/pg_superuser }
