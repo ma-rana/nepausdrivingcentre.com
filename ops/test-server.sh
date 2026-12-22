@@ -1,41 +1,35 @@
 #!/usr/bin/env bash
-# For the automatic tests only: invented secrets, a new database, every container, then the main addresses.
+# For the automatic tests only: installs on a fresh Ubuntu 24.04 with its own PostgreSQL and Nginx, like the real server.
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
-[ -z "${CI:-}" ] && { echo "Only for CI: it writes .env" >&2; exit 1; }
-r() { openssl rand -hex 24; }
+[ -z "${CI:-}" ] && { echo "Only for CI: it installs services" >&2; exit 1; }
 # GitHub shows annotations without a login, so the reason for a failure can be read there.
 LOG=$(mktemp); exec > >(tee "$LOG") 2>&1
-report() { docker compose logs --tail 25 --no-color api worker web 2>&1 | cut -c1-220 || true; sleep 1; echo "::error::$(tail -n 60 "$LOG" | tail -c 3500 | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')"; }
+report() { sudo journalctl -u lms-api -u lms-worker -u lms-web -n 40 --no-pager -o cat 2>&1 | cut -c1-220 || true; sleep 1; echo "::error::$(tail -n 60 "$LOG" | tail -c 3500 | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')"; }
 trap report ERR
-mkdir -p secrets; r > secrets/pg_superuser; OWNER=$(r) APP=$(r) PLATFORM=$(r)
-cat > .env <<X
-NODE_ENV=production
-DATABASE_URL=postgresql://lms_app:$APP@db:5432/lms
-PLATFORM_DATABASE_URL=postgresql://lms_platform:$PLATFORM@db:5432/lms
-MIGRATE_DATABASE_URL=postgresql://lms_owner:$OWNER@db:5432/lms
-PLATFORM_DOMAIN=example.test
-ACCESS_TOKEN_SECRET=$(r)
-TOTP_ENCRYPTION_KEY=$(openssl rand -base64 32)
-WEB_TO_API_SECRET=$(r)
-EMAIL_TRANSPORT=provider
-RESEND_API_KEY=not-a-real-key
-EMAIL_FROM=no-reply@example.test
-X
-export COMPOSE_FILE=ops/docker-compose.yml
-docker compose build --progress plain
-docker compose up -d --wait db
-docker compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 lms <<X
-CREATE ROLE lms_owner LOGIN PASSWORD '$OWNER' NOSUPERUSER NOBYPASSRLS;
-CREATE ROLE lms_app LOGIN PASSWORD '$APP' NOSUPERUSER NOBYPASSRLS;
-CREATE ROLE lms_platform LOGIN PASSWORD '$PLATFORM' NOSUPERUSER NOBYPASSRLS;
-ALTER DATABASE lms OWNER TO lms_owner; ALTER SCHEMA public OWNER TO lms_owner; CREATE EXTENSION IF NOT EXISTS btree_gist;
-X
-docker compose run --rm migrate
-docker compose up -d
+sudo systemctl start postgresql
+for tool in node npm npx; do sudo ln -sf "$(command -v $tool)" /usr/local/bin/$tool; done
+APP=/var/www/lms; sudo mkdir -p /var/www; sudo cp -r . $APP
+sudo PLATFORM_DOMAIN=example.test EMAIL_FROM=no-reply@example.test RESEND_API_KEY=not-a-real-key bash $APP/ops/install.sh
+before=$(sudo sha256sum $APP/.env)
+sudo bash $APP/ops/install.sh # a second time must work, and keep the secrets
+[ "$before" = "$(sudo sha256sum $APP/.env)" ]; [ "$(sudo stat -c '%a %U %G' $APP/.env)" = "640 root lms" ]; echo "ok secrets kept"
+
 ok() { for _ in $(seq "$2"); do curl -fsS "$1" "${@:3}" > /dev/null 2>&1 && { echo "ok $1"; return; }; sleep 2; done; echo "NOT OK $1"; curl -sS "$1" "${@:3}" | head -c 400; return 1; }
-ok http://127.0.0.1:4300/health 30
-ok http://127.0.0.1:3400/login 30 -H "Host: portal.example.org"
 ok http://127.0.0.1:4300/health/worker 60 # its first job comes within a minute
-docker compose exec -T api sh -c "touch /files/test && tar -C /files -cf - ." | tar -t | grep -q test && echo "ok private files"
-docker compose exec -T db pg_dump -U postgres -Fc lms > /tmp/lms.dump && test -s /tmp/lms.dump
+# Only this server may reach the ports directly
+[ -z "$(ss -Hltn | awk '{print $4}' | grep -E ':(3460|4300)$' | grep -v '^127\.0\.0\.1:')" ]; echo "ok ports are private"
+sudo -u postgres psql -XAtqc "CREATE ROLE other_project LOGIN PASSWORD 'x'"
+if PGPASSWORD=x psql -h 127.0.0.1 -U other_project lms -c 'SELECT 1' > /dev/null 2>&1; then echo "another project can open our database"; false; fi; echo "ok database is private"
+
+# Nginx with the real files and an invented certificate
+for name in lms-platform nepausdrivingcentre.com; do sudo mkdir -p /etc/letsencrypt/live/$name; sudo openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=test -keyout /etc/letsencrypt/live/$name/privkey.pem -out /etc/letsencrypt/live/$name/fullchain.pem 2> /dev/null; done
+sudo cp ops/nginx.platform.conf /etc/nginx/conf.d/a.conf; sudo cp ops/nginx.school.conf /etc/nginx/conf.d/b.conf
+sudo nginx -t; sudo systemctl restart nginx
+ok https://api.nadc.topsolves.com/health 10 -k --resolve api.nadc.topsolves.com:443:127.0.0.1
+ok https://portal.nepausdrivingcentre.com/login 10 -k --resolve portal.nepausdrivingcentre.com:443:127.0.0.1
+
+# A school, the services after a restart, and a backup
+(cd $APP && sudo -u lms npm run create-school -w @lms/api -- --name "Test School" --subdomain nadc --owner-name "Test Owner" --owner-email owner@example.test --invoice-prefix TEST) | grep -q "School id"; echo "ok school"
+sudo gpg --batch --quiet --passphrase '' --quick-gen-key backup@example.test
+sudo BACKUP_KEY=backup@example.test bash $APP/ops/backup.sh; [ "$(sudo ls /var/backups/lms | wc -l)" = 2 ]; echo "ok backup"

@@ -6,7 +6,7 @@
   "iosBundleId": "com.nepausdrivingcentre.app",
   "androidPackage": "com.nepausdrivingcentre.app",
   "easProjectId": "FILL_IN",
-  "apiUrl": "https://api.topsolves.com",
+  "apiUrl": "https://api.nadc.topsolves.com",
   "design": "classic",
   "colours": { "primary": "FILL_IN", "onPrimary": "FILL_IN", "primaryDark": "FILL_IN", "onPrimaryDark": "FILL_IN" },
   "icon": "./icon.png"

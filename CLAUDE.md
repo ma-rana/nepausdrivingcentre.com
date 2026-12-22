@@ -17,7 +17,7 @@ TypeScript strict everywhere, one npm workspaces repository:
 - `apps/web`: Next.js. Owner portal, admin portals, school account page.
 - `apps/api`: NestJS API, and the worker (same code, second process).
 - `packages/shared`: rules and Zod contracts used by all three.
-- PostgreSQL 17, Prisma 7, pg-boss for jobs, Stripe Connect, Docker Compose on one VPS behind Nginx.
+- PostgreSQL 16 or newer, Prisma 7, pg-boss for jobs, Stripe Connect. One VPS: systemd services behind Nginx, no Docker.
 
 Libraries here are newer than your training data. Read the installed version's own documentation
 before using routing, Prisma, Expo or NestJS features. Do not guess.

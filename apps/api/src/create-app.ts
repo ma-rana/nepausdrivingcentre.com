@@ -12,7 +12,7 @@ export async function createApp(env: Env, options: { quiet?: boolean } = {}) {
     logger: options.quiet ? false : ["log", "warn", "error"],
   });
   app.disable("x-powered-by");
-  app.set("trust proxy", "loopback, uniquelocal"); // Nginx on this server, or Docker's own network
+  app.set("trust proxy", "loopback"); // Nginx and the portal, on this server
 
   // The portals call from the server, so without this all their visitors would share one address and one
   // limit. The address is believed only with the shared secret.

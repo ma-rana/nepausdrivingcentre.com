@@ -50,7 +50,7 @@ export function readEnv(source: Record<string, string | undefined>): Env {
   throw new Error(`Invalid environment:\n${problems.join("\n")}`);
 }
 
-/** Reads .env from the repository root when it exists. Values already set (Docker, CI) are kept. */
+/** Reads .env from the repository root when it exists. Values already set (services, CI) are kept. */
 export function loadEnv(): Env {
   const file = new URL("../../../.env", import.meta.url);
   if (existsSync(file)) process.loadEnvFile(file);
