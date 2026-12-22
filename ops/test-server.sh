@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 # GitHub shows annotations without a login, so the reason for a failure can be read there.
 LOG=$(mktemp); exec > >(tee "$LOG") 2>&1
 report() {
-  trap - ERR
+  trap - ERR; set +eu +o pipefail # the report itself must never stop early
   { echo "FAILED at line $1: $2"; grep -vE "Mapped|RoutesResolver" "$LOG" | tail -n 15; echo "--- services"; sudo journalctl -u lms-api -u lms-worker -u lms-web -n 400 --no-pager -o cat | grep -vE "Mapped|RoutesResolver|InstanceLoader" | tail -n 15; } 2>&1 | cut -c1-200 > /tmp/why
   sleep 1; echo "::error::$(tail -c 3500 /tmp/why | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')"
 }
