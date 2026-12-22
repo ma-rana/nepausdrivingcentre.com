@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 LOG=$(mktemp); exec > >(tee "$LOG") 2>&1
 report() {
   trap - ERR; set +eu +o pipefail # the report itself must never stop early
-  { echo "FAILED at line $1: $2"; grep -vE "Mapped|RoutesResolver" "$LOG" | tail -n 15; echo "--- services"; sudo journalctl -u lms-api -u lms-worker -u lms-web -n 400 --no-pager -o cat | grep -vE "Mapped|RoutesResolver|InstanceLoader" | tail -n 15; } 2>&1 | cut -c1-200 > /tmp/why
+  { echo "FAILED at line $1: $2"; grep -vE "Mapped|RoutesResolver" "$LOG" | tail -n 15; echo "--- services"; sudo journalctl -u lms-api -u lms-worker -u lms-web -n 400 --no-pager -o cat | grep -vE "Mapped|RoutesResolver|InstanceLoader" | tail -n 12; echo "--- nginx"; sudo journalctl -u nginx -n 8 --no-pager -o cat; } 2>&1 | cut -c1-200 > /tmp/why
   sleep 1; echo "::error::$(tail -c 3500 /tmp/why | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')"
   sleep 1; exit 1
 }
@@ -30,6 +30,8 @@ if PGPASSWORD=x psql -h 127.0.0.1 -U other_project lms -c 'SELECT 1' > /dev/null
 # Nginx with the real files and an invented certificate
 for name in lms-platform nepausdrivingcentre.com; do sudo mkdir -p /etc/letsencrypt/live/$name; sudo openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=test -keyout /etc/letsencrypt/live/$name/privkey.pem -out /etc/letsencrypt/live/$name/fullchain.pem 2> /dev/null; done
 sudo cp ops/nginx.platform.conf /etc/nginx/conf.d/a.conf; sudo cp ops/nginx.school.conf /etc/nginx/conf.d/b.conf
+sudo systemctl stop apache2 2> /dev/null || true # GitHub's machine brings its own web server
+echo "ports 80 and 443: $(sudo ss -Hltnp | awk '$4 ~ /:(80|443)$/ {print $4, $6}' | tr '\n' ' ')"
 sudo nginx -t; sudo systemctl restart nginx
 ok https://api.nadc.topsolves.com/health 10 -k --resolve api.nadc.topsolves.com:443:127.0.0.1
 ok https://portal.nepausdrivingcentre.com/login 10 -k --resolve portal.nepausdrivingcentre.com:443:127.0.0.1
