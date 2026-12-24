@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { FormState } from "./actions";
 import { api, thisSchool } from "./api";
-import { ACCESS, CHALLENGE, cookieOptions } from "./cookies";
+import { ACCESS, CHALLENGE, cookieOptions, gone } from "./cookies";
 
 const text = (f: FormData, name: string) => String(f.get(name) ?? "").trim();
 export async function adminLogin(_: FormState, f: FormData): Promise<FormState> {
@@ -21,12 +21,12 @@ export async function adminCode(_: FormState, f: FormData): Promise<FormState> {
   const result = await api(AdminToken, "/admin/two-step", { challenge, code: text(f, "code").replace(/\s/g, "") });
   if (!result.ok) return { error: result.message };
   jar.set({ name: ACCESS, value: result.data.accessToken, ...cookieOptions((Date.parse(result.data.accessExpiresAt) - Date.now()) / 1000) });
-  jar.delete(CHALLENGE);
+  jar.set(gone(CHALLENGE));
   redirect("/");
 }
 export async function adminLogout() {
   await api(Ok, "/admin/logout", {});
-  (await cookies()).delete(ACCESS);
+  (await cookies()).set(gone(ACCESS));
   redirect("/login");
 }
 export async function actOnAccount(id: string, _: FormState, f: FormData): Promise<FormState> {

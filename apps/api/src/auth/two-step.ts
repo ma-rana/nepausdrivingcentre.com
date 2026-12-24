@@ -25,8 +25,18 @@ export class TwoStep {
       where: { schoolId: user.schoolId, id: user.id, totpConfirmedAt: null },
       data: { totpSecretEnc: seal(secret, this.env.TOTP_ENCRYPTION_KEY, user.id) },
     });
-    return { secret, uri: this.totp(user, secret, schoolName).toString() };
+    return this.show(user, secret, schoolName);
   }
+  private show = (user: User, secret: string, schoolName: string) => ({ secret, uri: this.totp(user, secret, schoolName).toString(), account: user.email });
+
+  /** For a new phone: the old one keeps working until the new one has shown a correct code. */
+  offer(user: User, schoolName: string) {
+    const secret = new Secret({ size: 20 }).base32;
+    return { ...this.show(user, secret, schoolName), sealed: seal(secret, this.env.TOTP_ENCRYPTION_KEY, user.id) };
+  }
+
+  /** A 6-digit code or one of the backup codes. */
+  prove = (tx: Tx, user: User, code: string) => (code.length > 6 ? this.useBackupCode(tx, user, code) : this.check(tx, user, code));
 
   /** True once for each code: the same code cannot be used again. */
   async check(tx: Tx, user: User, code: string): Promise<boolean> {

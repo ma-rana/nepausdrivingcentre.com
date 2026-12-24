@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { api } from "../../../../lib/api";
 import { ACCESS, CHALLENGE } from "../../../../lib/cookies";
+import { withQr } from "../../../../lib/qr";
 import { SetUp } from "./set-up";
 
 export default async function Page() {
@@ -14,9 +15,9 @@ export default async function Page() {
   const setup = challenge && !loggedIn ? await api(TwoStepSetupResponse, "/auth/two-step/setup", { challenge }) : null;
   if (!setup?.ok && !loggedIn) redirect("/login");
   return (
-    <main className="narrow"><div className="card">
+    <main className="narrow medium"><div className="card">
       <h1>Set up two-step login</h1>
-      <SetUp setup={setup?.ok ? setup.data : null} />
+      <SetUp setup={setup?.ok ? withQr(setup.data) : null} />
     </div></main>
   );
 }

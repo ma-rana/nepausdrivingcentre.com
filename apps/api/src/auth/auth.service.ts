@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type {
-  EmailRequest, LoginRequest, LoginResponse, RegisterRequest, ResetPasswordRequest,
+  ProveItsYou, EmailRequest, LoginRequest, LoginResponse, RegisterRequest, ResetPasswordRequest,
 } from "@lms/shared";
 import type { z } from "zod";
 import { Database, ENV, type Tx } from "../core/database";
@@ -10,6 +11,7 @@ import { writeAudit, writeSecurityEvent, type SecurityEventType } from "../core/
 import type { Env } from "../env";
 import type { User, UserTokenPurpose } from "../generated/prisma/client";
 import { Jobs } from "../jobs/jobs";
+import { tell } from "../people/tell";
 import { Schools } from "../school/schools";
 import type { Principal } from "./access";
 import { checkPassword, hashPassword, hashToken, isLeaked, tokenSchool } from "./secrets";
@@ -99,6 +101,9 @@ export class AuthService {
       throw new AppError(403, "EMAIL_NOT_CONFIRMED", "Please confirm your email first. Check your inbox.");
     }
     if (user.role === "OWNER") {
+      const { trustedDevice } = input;
+      const trusted = user.totpConfirmedAt && trustedDevice && (await this.db.inSchool(schoolId, async (tx) => ((await this.sessions.isTrusted(tx, user, trustedDevice)) ? this.start(tx, user, { ...input, ip, trusted: true }) : null)));
+      if (trusted) return { next: "DONE", tokens: trusted };
       const challenge = await this.sessions.challenge({ userId: user.id, schoolId, audience: input.audience });
       return { next: user.totpConfirmedAt ? "TWO_STEP" : "SET_UP_TWO_STEP", challenge };
     }
@@ -106,9 +111,9 @@ export class AuthService {
     return { next: "DONE", tokens };
   }
 
-  private async start(tx: Tx, user: User, o: { audience: Challenge["audience"]; ip: string; device?: string }) {
+  private async start(tx: Tx, user: User, o: { audience: Challenge["audience"]; ip: string; device?: string; trusted?: boolean }) {
     await writeSecurityEvent(tx, {
-      schoolId: user.schoolId, type: "LOGIN", success: true, accountId: user.id, ip: o.ip, device: o.device,
+      schoolId: user.schoolId, type: "LOGIN", success: true, accountId: user.id, ip: o.ip, device: o.device, ...(o.trusted ? { detail: { trustedDevice: true } } : {}),
     });
     return this.sessions.create(tx, user, o);
   }
@@ -119,7 +124,7 @@ export class AuthService {
     return user;
   }
 
-  async twoStepLogin(challenge: string, code: string, ip: string) {
+  async twoStepLogin(challenge: string, code: string, ip: string, o: { trust: boolean; device?: string } = { trust: false }) {
     const c = await this.sessions.readChallenge(challenge);
     await this.limits.hit("twoStep", c.userId);
     const tokens = await this.db.inSchool(c.schoolId, async (tx) => {
@@ -132,7 +137,11 @@ export class AuthService {
           schoolId: c.schoolId, type: correct ? "BACKUP_CODE_USED" : "TWO_STEP_FAILED", success: correct, accountId: user.id, ip,
         });
       }
-      return correct ? this.start(tx, user, { audience: c.audience, ip }) : null;
+      if (!correct) return null;
+      // Not with a backup code: that is for emergencies, often on somebody else's computer.
+      const trustedDevice = o.trust && !backup ? await this.sessions.trust(tx, user, o.device) : null;
+      if (trustedDevice) await writeSecurityEvent(tx, { schoolId: c.schoolId, type: "DEVICE_TRUSTED", success: true, accountId: user.id, ip, device: o.device });
+      return { ...(await this.start(tx, user, { audience: c.audience, ip, device: o.device })), trustedDevice };
     });
     if (!tokens) throw wrongCode();
     await this.limits.clear("twoStep", c.userId);
@@ -162,6 +171,79 @@ export class AuthService {
     });
     if (!result) throw wrongCode();
     await this.limits.clear("twoStep", c.userId);
+    return result;
+  }
+
+  // --- Managing two-step login while logged in. Being logged in is not enough: somebody may sit at an open computer. ---
+  private async owner(tx: Tx, who: Principal): Promise<User & { totpSecretEnc: string; totpConfirmedAt: Date }> {
+    const user = await tx.user.findFirstOrThrow({ where: { schoolId: who.schoolId, id: who.userId } });
+    if (user.role !== "OWNER" || !user.totpSecretEnc || !user.totpConfirmedAt) throw new AppError(403, "NOT_ALLOWED", "Two-step login is only for owners");
+    return user as User & { totpSecretEnc: string; totpConfirmedAt: Date };
+  }
+  /** Password and a code, both right, then `work` in the same transaction. A wrong try is written down. */
+  private async proven<T>(who: Principal, input: z.output<typeof ProveItsYou>, ip: string, work: (tx: Tx, user: Awaited<ReturnType<AuthService["owner"]>>) => Promise<T>): Promise<T> {
+    const { schoolId, userId } = who;
+    const before = await this.db.inSchool(schoolId, (tx) => this.owner(tx, who));
+    await this.limits.hit("twoStep", userId);
+    const password = await checkPassword(before.passwordHash, input.password);
+    const result = await this.db.inSchool(schoolId, async (tx) => {
+      const user = await this.owner(tx, who);
+      if (password && user.passwordHash === before.passwordHash && (await this.twoStep.prove(tx, user, input.code))) return { value: await work(tx, user) };
+      await writeSecurityEvent(tx, { schoolId, type: "TWO_STEP_FAILED", success: false, accountId: userId, ip });
+      return null;
+    });
+    if (!result) throw new AppError(401, "WRONG_PROOF", "The password or the code is not correct. Each code works once: wait for the next one.");
+    await this.limits.clear("twoStep", userId);
+    return result.value;
+  }
+  private changed(tx: Tx, who: Principal, title: string) {
+    return tell(tx, this.jobs, who.schoolId, [who.userId], { type: "SECURITY", onceKey: `security:${randomUUID()}`, title, body: "If this was not you, choose a new password now with “Forgot password” and call us." });
+  }
+
+  twoStepStatus = (who: Principal) => this.db.inSchool(who.schoolId, async (tx) => {
+    const user = await this.owner(tx, who), devices = await this.sessions.trustedDevices(tx, user);
+    return {
+      onSince: user.totpConfirmedAt.toISOString(), backupCodesLeft: await tx.backupCode.count({ where: { schoolId: who.schoolId, userId: user.id, usedAt: null } }),
+      devices: devices.map((d) => ({ device: d.device, since: d.createdAt.toISOString(), until: d.expiresAt.toISOString() })),
+    };
+  });
+  renewBackupCodes = (who: Principal, input: z.output<typeof ProveItsYou>, ip: string) => this.proven(who, input, ip, async (tx, user) => {
+    const backupCodes = await this.twoStep.newBackupCodes(tx, user);
+    await writeSecurityEvent(tx, { schoolId: who.schoolId, type: "BACKUP_CODES_RENEWED", success: true, accountId: user.id, ip });
+    await this.changed(tx, who, "New backup codes were made for your account");
+    return { backupCodes };
+  });
+  forgetDevices = (who: Principal, ip: string) => this.db.inSchool(who.schoolId, async (tx) => {
+    const user = await this.owner(tx, who);
+    await this.sessions.forgetDevices(tx, user);
+    await writeSecurityEvent(tx, { schoolId: who.schoolId, type: "DEVICES_FORGOTTEN", success: true, accountId: user.id, ip });
+  });
+  newPhone = (who: Principal, input: z.output<typeof ProveItsYou>, ip: string) => this.proven(who, input, ip, async (tx, user) => {
+    const { name } = await tx.school.findUniqueOrThrow({ where: { id: who.schoolId }, select: { name: true } });
+    const { sealed, ...shown } = this.twoStep.offer(user, name);
+    return { ...shown, change: await this.sessions.newPhone(user, sealed, user.totpSecretEnc) };
+  });
+  async confirmNewPhone(who: Principal, change: string, code: string, ip: string) {
+    const { schoolId, userId } = who;
+    await this.limits.hit("twoStep", userId);
+    const result = await this.db.inSchool(schoolId, async (tx) => {
+      const user = await this.owner(tx, who), sealed = await this.sessions.readNewPhone(change, user);
+      if (!sealed) return "OLD" as const;
+      // A different key counts its codes from the start again. The condition lets only one of two requests win.
+      const swapped = await tx.user.updateMany({ where: { schoolId, id: userId, totpSecretEnc: user.totpSecretEnc }, data: { totpSecretEnc: sealed, totpLastStep: null, totpConfirmedAt: new Date() } });
+      if (swapped.count !== 1 || !(await this.twoStep.check(tx, { ...user, totpSecretEnc: sealed }, code))) {
+        await tx.user.updateMany({ where: { schoolId, id: userId, totpSecretEnc: sealed }, data: { totpSecretEnc: user.totpSecretEnc, totpLastStep: user.totpLastStep, totpConfirmedAt: user.totpConfirmedAt } });
+        return null;
+      }
+      const backupCodes = await this.twoStep.newBackupCodes(tx, user);
+      await this.sessions.endOthers(tx, user, who.familyId); // the lost phone's owner may be logged in somewhere
+      await writeSecurityEvent(tx, { schoolId, type: "TWO_STEP_MOVED", success: true, accountId: userId, ip });
+      await this.changed(tx, who, "Two-step login was moved to a new phone");
+      return { backupCodes };
+    });
+    if (result === "OLD") throw new AppError(409, "START_AGAIN", "This took too long. Please start again.");
+    if (!result) throw wrongCode();
+    await this.limits.clear("twoStep", userId);
     return result;
   }
 

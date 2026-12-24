@@ -29,6 +29,8 @@ export const LoginRequest = z.strictObject({
   email,
   password: z.string().min(1).max(200),
   device: z.string().max(100).optional(),
+  /** From an earlier login on this computer. It replaces the code, never the password. */
+  trustedDevice: secretToken.optional(),
 });
 
 export const Tokens = z.object({
@@ -48,7 +50,15 @@ export type LoginResponse = z.infer<typeof LoginResponse>;
 
 export const ChallengeRequest = z.strictObject({ challenge: secretToken });
 export const TwoStepRequest = z.strictObject({ challenge: secretToken, code });
-export const TwoStepSetupResponse = z.object({ secret: z.string(), uri: z.string() });
+export const TwoStepLoginRequest = z.strictObject({ challenge: secretToken, code, trust: z.boolean().default(false), device: z.string().max(100).optional() });
+export const TwoStepLoginResponse = Tokens.extend({ trustedDevice: z.object({ token: z.string(), expiresAt: z.iso.datetime() }).nullable() });
+export const TwoStepSetupResponse = z.object({ secret: z.string(), uri: z.string(), account: z.string() });
+/** Managing it later always asks for the password and a code again. */
+export const ProveItsYou = z.strictObject({ password: z.string().min(1).max(200), code });
+export const TwoStepStatus = z.object({ onSince: z.iso.datetime(), backupCodesLeft: z.int(), devices: z.array(z.object({ device: z.string().nullable(), since: z.iso.datetime(), until: z.iso.datetime() })) });
+export const BackupCodesResponse = z.object({ backupCodes: z.array(z.string()) });
+export const NewPhoneResponse = TwoStepSetupResponse.extend({ change: z.string() });
+export const NewPhoneConfirm = z.strictObject({ change: secretToken, code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code") });
 export const TwoStepConfirmResponse = z.object({ tokens: Tokens, backupCodes: z.array(z.string()) });
 
 export const RefreshRequest = z.strictObject({ refreshToken: secretToken });

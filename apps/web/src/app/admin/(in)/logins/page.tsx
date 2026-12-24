@@ -4,6 +4,7 @@ import { get } from "../../../../lib/api";
 const WHAT: Record<string, string> = {
   LOGIN: "Login", LOGIN_FAILED: "Failed login", TOO_MANY_ATTEMPTS: "Too many attempts", TWO_STEP_FAILED: "Wrong two-step code", TWO_STEP_SET_UP: "Two-step login set up", BACKUP_CODE_USED: "Backup code used",
   PASSWORD_RESET: "Password changed", REFRESH_TOKEN_REUSED: "Old login used again", LOGOUT_ALL: "Logged out everywhere", ACCOUNT_DELETED: "Account deleted", EXPORT: "Data export",
+  DEVICE_TRUSTED: "Computer trusted for 30 days", DEVICES_FORGOTTEN: "Trusted computers removed", BACKUP_CODES_RENEWED: "New backup codes", TWO_STEP_MOVED: "Two-step login moved to a new phone",
 };
 export default async function Page({ searchParams }: { searchParams: Promise<{ type?: string; accountId?: string; cursor?: string }> }) {
   const { type, accountId, cursor } = await searchParams, keep = new URLSearchParams({ ...(type ? { type } : {}), ...(accountId ? { accountId } : {}) }), q = new URLSearchParams(keep);

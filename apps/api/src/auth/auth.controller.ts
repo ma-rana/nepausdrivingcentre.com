@@ -1,5 +1,6 @@
-import { Body, Controller, HttpCode, Inject, Ip, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Ip, Post } from "@nestjs/common";
 import {
+  BackupCodesResponse, NewPhoneConfirm, NewPhoneResponse, ProveItsYou, TwoStepLoginRequest, TwoStepLoginResponse, TwoStepStatus,
   ChallengeRequest, EmailRequest, LoginRequest, LogoutRequest, LoginResponse, RefreshRequest, RegisterRequest, ResetPasswordRequest,
   Tokens, TwoStepConfirmResponse, TwoStepRequest, TwoStepSetupResponse, VerifyEmailRequest,
 } from "@lms/shared";
@@ -30,8 +31,8 @@ export class AuthController {
 
   @Public() @Post("two-step") @HttpCode(200)
   async twoStep(@Body() body: unknown, @Ip() ip: string) {
-    const { challenge, code } = parse(TwoStepRequest, body);
-    return Tokens.parse(await this.auth.twoStepLogin(challenge, code, ip));
+    const { challenge, code, ...o } = parse(TwoStepLoginRequest, body);
+    return TwoStepLoginResponse.parse(await this.auth.twoStepLogin(challenge, code, ip, o));
   }
 
   @Public() @Post("two-step/setup") @HttpCode(200)
@@ -43,6 +44,29 @@ export class AuthController {
   async twoStepConfirm(@Body() body: unknown, @Ip() ip: string) {
     const { challenge, code } = parse(TwoStepRequest, body);
     return TwoStepConfirmResponse.parse(await this.auth.twoStepConfirm(challenge, code, ip));
+  }
+
+  @LoggedIn() @Get("my-two-step")
+  async twoStepStatus(@Who() who: Principal) {
+    return TwoStepStatus.parse(await this.auth.twoStepStatus(who));
+  }
+  @LoggedIn() @Post("my-two-step/backup-codes") @HttpCode(200)
+  async renewBackupCodes(@Who() who: Principal, @Body() body: unknown, @Ip() ip: string) {
+    return BackupCodesResponse.parse(await this.auth.renewBackupCodes(who, parse(ProveItsYou, body), ip));
+  }
+  @LoggedIn() @Post("my-two-step/forget-devices") @HttpCode(200)
+  async forgetDevices(@Who() who: Principal, @Ip() ip: string) {
+    await this.auth.forgetDevices(who, ip);
+    return ok;
+  }
+  @LoggedIn() @Post("my-two-step/new-phone") @HttpCode(200)
+  async newPhone(@Who() who: Principal, @Body() body: unknown, @Ip() ip: string) {
+    return NewPhoneResponse.parse(await this.auth.newPhone(who, parse(ProveItsYou, body), ip));
+  }
+  @LoggedIn() @Post("my-two-step/new-phone/confirm") @HttpCode(200)
+  async confirmNewPhone(@Who() who: Principal, @Body() body: unknown, @Ip() ip: string) {
+    const { change, code } = parse(NewPhoneConfirm, body);
+    return BackupCodesResponse.parse(await this.auth.confirmNewPhone(who, change, code, ip));
   }
 
   @Public() @Post("refresh") @HttpCode(200)

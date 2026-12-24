@@ -3,13 +3,22 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "next dev -p 3400", "build": "next build", "start": "next start -p 3400" },
+  "scripts": {
+    "dev": "next dev -p 3400",
+    "build": "next build",
+    "start": "next start -p 3400"
+  },
   "dependencies": {
     "@lms/shared": "*",
     "next": "16.5.3",
+    "qrcode": "1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "zod": "4.6.7"
   },
-  "devDependencies": { "@types/react": "^19", "@types/react-dom": "^19" }
+  "devDependencies": {
+    "@types/qrcode": "1.5.6",
+    "@types/react": "^19",
+    "@types/react-dom": "^19"
+  }
 }

@@ -22,17 +22,6 @@ export function Form(props: { action: Action; button: string; children?: ReactNo
   );
 }
 
-export function BackupCodes({ codes }: { codes: string[] }) {
-  return (
-    <div>
-      <h2>Save your backup codes</h2>
-      <p>If you lose your phone, each code lets you in once. Print them or keep them in a password manager. They are not shown again.</p>
-      <ul className="codes">{codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
-      <a className="button" href="/">I have saved them</a>
-    </div>
-  );
-}
-
 /** Email links carry the token after "#", which browsers never send to a server. */
 export function LinkToken() {
   const [token, setToken] = useState("");

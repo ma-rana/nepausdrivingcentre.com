@@ -12,7 +12,7 @@ import { hashToken, newToken, tokenSchool } from "./secrets";
 /** A phone that lost the answer may send the old refresh token again within this time. */
 const RETRY_MS = 20_000;
 const SCHOOL_AUDIENCES: readonly Audience[] = ["SCHOOL_APP", "OWNER_PORTAL"];
-const CHALLENGE = "TWO_STEP_CHALLENGE";
+const CHALLENGE = "TWO_STEP_CHALLENGE", NEW_PHONE = "TWO_STEP_NEW_PHONE", TRUSTED = "TRUSTED_DEVICE", TRUST_DAYS = 30;
 
 export interface Challenge {
   userId: string;
@@ -87,7 +87,7 @@ export class Sessions {
     // Errors are thrown after the transaction, so that ending a stolen login is saved.
     const tokens = await this.db.inSchool(schoolId, async (tx) => {
       const row = await tx.refreshToken.findFirst({
-        where: { schoolId, tokenHash: hashToken(refreshToken) },
+        where: { schoolId, tokenHash: hashToken(refreshToken), audience: { in: [...SCHOOL_AUDIENCES] } }, // a trusted device is not a login
         include: { user: { select: { status: true } }, school: { select: { status: true } } },
       });
       if (!row || row.revokedAt || row.expiresAt <= new Date()) return null;
@@ -120,6 +120,35 @@ export class Sessions {
   async end(tx: Tx, schoolId: string, which: { familyId: string } | { userId: string }): Promise<void> {
     await tx.refreshToken.updateMany({ where: { schoolId, ...which, revokedAt: null }, data: { revokedAt: new Date() } });
     if ("userId" in which) await tx.pushToken.deleteMany({ where: { schoolId, userId: which.userId } });
+  }
+
+  // A trusted device is a row next to the logins, so everything that ends all logins (log out everywhere, a new password,
+  // an admin's lock) also ends the trust. It never opens anything without the password.
+  async trust(tx: Tx, user: { id: string; schoolId: string }, device?: string) {
+    const token = newToken(user.schoolId), expiresAt = new Date(Date.now() + TRUST_DAYS * 86_400_000);
+    await tx.refreshToken.create({ data: { schoolId: user.schoolId, userId: user.id, familyId: randomUUID(), audience: TRUSTED, device: device ?? null, tokenHash: hashToken(token), expiresAt } });
+    return { token, expiresAt: expiresAt.toISOString() };
+  }
+  private trustedRows = (user: { id: string; schoolId: string }) => ({ schoolId: user.schoolId, userId: user.id, audience: TRUSTED, revokedAt: null, expiresAt: { gt: new Date() } });
+  async isTrusted(tx: Tx, user: { id: string; schoolId: string }, token: string): Promise<boolean> {
+    return !!(await tx.refreshToken.findFirst({ where: { ...this.trustedRows(user), tokenHash: hashToken(token) }, select: { id: true } }));
+  }
+  trustedDevices(tx: Tx, user: { id: string; schoolId: string }) {
+    return tx.refreshToken.findMany({ where: this.trustedRows(user), select: { device: true, createdAt: true, expiresAt: true }, orderBy: { createdAt: "desc" } });
+  }
+  async forgetDevices(tx: Tx, user: { id: string; schoolId: string }): Promise<void> {
+    await tx.refreshToken.updateMany({ where: this.trustedRows(user), data: { revokedAt: new Date() } });
+  }
+  async endOthers(tx: Tx, user: { id: string; schoolId: string }, familyId: string): Promise<void> {
+    await tx.refreshToken.updateMany({ where: { schoolId: user.schoolId, userId: user.id, familyId: { not: familyId }, revokedAt: null }, data: { revokedAt: new Date() } });
+  }
+
+  /** The new phone's sealed secret travels with the person until the first correct code. `was`: valid only for the phone it replaces. */
+  newPhone = (user: { id: string; schoolId: string }, sealed: string, was: string) =>
+    this.sign({ school: user.schoolId, sealed, was: hashToken(was) }, NEW_PHONE, user.id, new Date(Date.now() + 10 * 60_000));
+  async readNewPhone(token: string, user: { id: string; schoolId: string; totpSecretEnc: string | null }): Promise<string | null> {
+    const c = await this.read(token, NEW_PHONE);
+    return c?.sub === user.id && c.school === user.schoolId && user.totpSecretEnc && c.was === hashToken(user.totpSecretEnc) ? String(c.sealed) : null;
   }
 
   challenge(c: Challenge): Promise<string> {

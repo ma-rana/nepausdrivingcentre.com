@@ -71,7 +71,7 @@ export class AdminAuth {
       where: { id: admin.id, OR: [{ totpSecretEnc: null }, { totpSecretEnc: { startsWith: WAITING } }] }, data: { totpSecretEnc: WAITING + seal(secret, this.env.TOTP_ENCRYPTION_KEY, admin.id) },
     });
     if (!count) throw new AppError(409, "ALREADY_SET_UP", "Two-step login is already on");
-    return { secret, uri: this.totp(admin.email, secret).toString() };
+    return { secret, uri: this.totp(admin.email, secret).toString(), account: admin.email };
   }
   /** The first correct code also finishes the set-up. */
   async twoStep(challenge: string, code: string, ip: string) {

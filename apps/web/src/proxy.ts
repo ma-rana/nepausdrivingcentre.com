@@ -2,7 +2,7 @@
 // and sets the content security policy. The API still checks every login and permission.
 import { Tokens } from "@lms/shared";
 import { NextResponse, type NextRequest } from "next/server";
-import { ACCESS, REFRESH, tokenCookies } from "./lib/cookies";
+import { ACCESS, gone, REFRESH, tokenCookies } from "./lib/cookies";
 import { surfaceFor } from "./surface";
 
 const TREES = ["/owner", "/admin"];
@@ -50,7 +50,7 @@ export async function proxy(req: NextRequest) {
   const res = NextResponse.rewrite(url, { request: { headers } });
   res.headers.set("content-security-policy", policy);
   for (const c of newCookies) res.cookies.set(c);
-  if (renewed === "ended") res.cookies.delete(REFRESH);
+  if (renewed === "ended") res.cookies.set(gone(REFRESH));
   return res;
 }
 
