@@ -14,16 +14,18 @@ report() {
 trap 'report $LINENO "$BASH_COMMAND"' ERR
 sudo systemctl start postgresql
 for tool in node npm npx; do sudo ln -sf "$(command -v $tool)" /usr/local/bin/$tool; done
-APP=/var/www/lms; sudo mkdir -p /var/www; sudo cp -r . $APP
-sudo PLATFORM_DOMAIN=example.test EMAIL_FROM=no-reply@example.test RESEND_API_KEY=not-a-real-key bash $APP/ops/install.sh
+APP=/var/www/nepausdrivingcentre.com; sudo mkdir -p /var/www; sudo cp -r . $APP
+if sudo bash $APP/ops/install.sh; then echo "it must ask for a user"; false; fi; [ ! -f $APP/.env ]
+sudo APP_USER=nadc PLATFORM_DOMAIN=example.test EMAIL_FROM=no-reply@example.test RESEND_API_KEY=not-a-real-key bash $APP/ops/install.sh
 before=$(sudo sha256sum $APP/.env)
 sudo bash $APP/ops/install.sh # a second time must work, and keep the secrets
-[ "$before" = "$(sudo sha256sum $APP/.env)" ]; [ "$(sudo stat -c '%a %U %G' $APP/.env)" = "640 root lms" ]; echo "ok secrets kept"
+[ "$before" = "$(sudo sha256sum $APP/.env)" ]; [ "$(sudo stat -c '%a %U %G' $APP/.env)" = "640 root nadc" ]; echo "ok secrets kept"
 
 ok() { for _ in $(seq "$2"); do curl -fsS "$1" "${@:3}" > /dev/null 2>&1 && { echo "ok $1"; return; }; sleep 2; done; echo "NOT OK $1"; curl -sS "$1" "${@:3}" | head -c 400 || true; echo " (status $(curl -s -o /dev/null -w '%{http_code}' "$1" "${@:3}" || true))"; return 1; }
 ok http://127.0.0.1:4300/health/worker 60 # its first job comes within a minute
 # Only this server may reach the ports directly
 [ "$(ss -Hltn | awk '$4 ~ /:(3460|4300)$/ {print $4}' | sort | tr '\n' ' ')" = "127.0.0.1:3460 127.0.0.1:4300 " ]; echo "ok ports are private"
+[ "$(ps -o user= -p "$(systemctl show -p MainPID --value lms-api)")" = nadc ]; sudo -u nadc git -C $APP status > /dev/null; echo "ok runs as its own user"
 sudo -u postgres psql -XAtqc "CREATE ROLE other_project LOGIN PASSWORD 'x'"
 if PGPASSWORD=x psql -h 127.0.0.1 -U other_project lms -c 'SELECT 1' > /dev/null 2>&1; then echo "another project can open our database"; false; fi; echo "ok database is private"
 
@@ -37,6 +39,6 @@ ok https://api.nadc.topsolves.com/health 10 -k --resolve api.nadc.topsolves.com:
 ok https://portal.nepausdrivingcentre.com/login 10 -k --resolve portal.nepausdrivingcentre.com:443:127.0.0.1
 
 # A school, the services after a restart, and a backup
-(cd $APP && sudo -u lms npm run create-school -w @lms/api -- --name "Test School" --subdomain nadc --owner-name "Test Owner" --owner-email owner@example.test --invoice-prefix TEST) | grep "School id" > /dev/null; echo "ok school"
+(cd $APP && sudo -u nadc npm run create-school -w @lms/api -- --name "Test School" --subdomain nadc --owner-name "Test Owner" --owner-email owner@example.test --invoice-prefix TEST) | grep "School id" > /dev/null; echo "ok school"
 sudo gpg --batch --quiet --passphrase '' --quick-gen-key backup@example.test
 sudo BACKUP_KEY=backup@example.test bash $APP/ops/backup.sh; [ "$(sudo ls /var/backups/lms | wc -l)" = 2 ]; echo "ok backup"

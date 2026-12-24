@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # First start on a server, and every later release:
-#   sudo bash ops/install.sh
+#   sudo APP_USER=<linux user> bash ops/install.sh      (the first time; it makes the user when needed)
+#   sudo bash ops/install.sh                            (later: it remembers the user)
 # Makes the secrets, builds, prepares the database and starts three services: lms-api, lms-worker and lms-web.
 # It has its own Linux user, its own database and its own ports. Running it again keeps the secrets and the data.
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
-APP=$PWD HOME_DIR=/var/lib/lms DOMAIN=${PLATFORM_DOMAIN:-topsolves.com} FROM=${EMAIL_FROM:-Nepaus Driving Centre <no-reply@nepausdrivingcentre.com>}
+APP=$PWD DOMAIN=${PLATFORM_DOMAIN:-topsolves.com} FROM=${EMAIL_FROM:-Nepaus Driving Centre <no-reply@nepausdrivingcentre.com>}
 stop() { echo "$1 Nothing was changed." >&2; exit 1; }
 
 # Look first
 [ "$(id -u)" = 0 ] || stop "Start it with sudo."
-[[ $APP != /home/* && $APP != /root/* ]] || stop "Put the project in /var/www/lms: the services may not read home folders."
+[ ! -f .env ] || APP_USER=$(stat -c %G .env)
+[[ ${APP_USER:-} =~ ^[a-z][a-z0-9-]{1,30}$ ]] || stop "Say which Linux user it gets: sudo APP_USER=<name> bash ops/install.sh"
+[ "$APP_USER" != root ] || stop "The system may not run as root."
+DATA=/var/lib/$APP_USER
+[[ $APP != /home/* && $APP != /root/* ]] || stop "Put the project in /var/www: the services may not read home folders."
 NODE=$(readlink -f "$(command -v node || true)")
 [ -n "$NODE" ] && "$NODE" -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' || stop "Node 22.12 or newer is needed for the whole server."
 [[ $NODE != /home/* && $NODE != /root/* ]] || stop "Node is inside a home folder (nvm), and the services may not read it."
@@ -24,10 +29,11 @@ if [ ! -f .env ]; then
   [ -n "$RESEND_API_KEY" ] || stop "The key is empty."
 fi
 
-# The Linux user and its folders
-id lms > /dev/null 2>&1 || useradd --system --home-dir "$HOME_DIR" --shell /usr/sbin/nologin lms
-install -d -o lms -g lms -m 755 "$HOME_DIR" /srv/sites
-install -d -o lms -g lms -m 700 "$HOME_DIR/files"
+# The Linux user and its folders. A user that is already there is kept, with its SSH keys. A new one has no password.
+id "$APP_USER" > /dev/null 2>&1 || useradd --create-home --user-group --shell /bin/bash "$APP_USER"
+[ "$(id -gn "$APP_USER")" = "$APP_USER" ] || { echo "The user $APP_USER needs its own group with the same name." >&2; exit 1; }
+install -d -o "$APP_USER" -g "$APP_USER" -m 755 "$DATA" /srv/sites
+install -d -o "$APP_USER" -g "$APP_USER" -m 700 "$DATA/files"
 r() { openssl rand -hex 32; }
 if [ ! -f .env ]; then
   (umask 077; cat > .env.new <<X
@@ -40,7 +46,7 @@ PLATFORM_DOMAIN=$DOMAIN
 ACCESS_TOKEN_SECRET=$(r)
 TOTP_ENCRYPTION_KEY=$(openssl rand -base64 32)
 WEB_TO_API_SECRET=$(r)
-FILES_DIR=$HOME_DIR/files
+FILES_DIR=$DATA/files
 SITES_DIR=/srv/sites
 EMAIL_TRANSPORT=provider
 RESEND_API_KEY=$RESEND_API_KEY
@@ -49,8 +55,8 @@ X
   )
   mv .env.new .env
 fi
-chown -R lms:lms "$APP"
-chown root:lms .env && chmod 640 .env
+chown -R "$APP_USER:$APP_USER" "$APP"
+chown "root:$APP_USER" .env && chmod 640 .env
 
 # Its own database. Logins of other projects may not connect to it, and these logins see no other project's tables.
 password() { sed -nE "s#^[A-Z_]+=postgresql://$1:([0-9a-f]+)@.*#\1#p" .env; }
@@ -66,11 +72,11 @@ X
 db -d lms -c "ALTER SCHEMA public OWNER TO lms_owner" -c "SET client_min_messages = warning" -c "CREATE EXTENSION IF NOT EXISTS btree_gist"
 
 # Build, with low priority so that the other projects stay fast
-as_lms() { runuser -u lms -- env HOME="$HOME_DIR" NEXT_TELEMETRY_DISABLED=1 nice -n 15 "$@"; }
-as_lms npm ci -w @lms/api -w @lms/web -w @lms/shared --include-workspace-root --include=dev --no-audit --no-fund
-(cd apps/api && as_lms npx prisma generate)
-(cd apps/web && as_lms npx next build)
-(cd apps/api && as_lms npx prisma migrate deploy && as_lms bash -c 'set -a; . ../../.env; exec node --import tsx scripts/prepare-jobs.ts')
+as_user() { runuser -u "$APP_USER" -- env HOME="$(getent passwd "$APP_USER" | cut -d: -f6)" NEXT_TELEMETRY_DISABLED=1 nice -n 15 "$@"; }
+as_user npm ci -w @lms/api -w @lms/web -w @lms/shared --include-workspace-root --include=dev --no-audit --no-fund
+(cd apps/api && as_user npx prisma generate)
+(cd apps/web && as_user npx next build)
+(cd apps/api && as_user npx prisma migrate deploy && as_user bash -c 'set -a; . ../../.env; exec node --import tsx scripts/prepare-jobs.ts')
 
 service() { # name, folder, memory, command, one more setting
   cat > "/etc/systemd/system/lms-$1.service" <<X
@@ -80,7 +86,7 @@ After=network-online.target postgresql.service
 Wants=network-online.target
 
 [Service]
-User=lms
+User=$APP_USER
 WorkingDirectory=$APP/apps/$2
 EnvironmentFile=$APP/.env
 ${5:-}
@@ -93,7 +99,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
 ProtectSystem=strict
-ReadWritePaths=$HOME_DIR /srv/sites -$APP/apps/web/.next
+ReadWritePaths=$DATA /srv/sites -$APP/apps/web/.next
 
 [Install]
 WantedBy=multi-user.target

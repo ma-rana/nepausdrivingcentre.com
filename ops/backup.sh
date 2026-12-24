@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Daily backup: dump, encrypt with the PUBLIC key, upload. The private key is never on the server.
-# Cron: 15 17 * * * bash /var/www/lms/ops/backup.sh, as root   (17:15 UTC is night in both cities)
+# Cron: 15 17 * * * bash /var/www/<project>/ops/backup.sh, as root   (17:15 UTC is night in both cities)
 # Needs: BACKUP_KEY (gpg key id or email). BACKUP_UPLOAD is a command that gets the file's path, such as
 #   BACKUP_UPLOAD='aws s3 cp --region ap-southeast-2 {} s3://<bucket>/daily/'
 set -euo pipefail
@@ -18,7 +18,7 @@ $DUMP | gpg --batch --yes --trust-model always --encrypt --recipient "$BACKUP_KE
 mv "$FILE.part" "$FILE"
 # Photos of sketches: the whole folder, encrypted in the same way.
 PHOTOS="${FILE%.dump.gpg}.files.tar.gpg"
-${BACKUP_FILES:-tar -C /var/lib/lms/files -cf - .} | gpg --batch --yes --trust-model always --encrypt --recipient "$BACKUP_KEY" --output "$PHOTOS"
+${BACKUP_FILES:-tar -C $(sed -n s/^FILES_DIR=//p .env) -cf - .} | gpg --batch --yes --trust-model always --encrypt --recipient "$BACKUP_KEY" --output "$PHOTOS"
 for f in "$FILE" "$PHOTOS"; do
   if [ -n "${BACKUP_UPLOAD:-}" ]; then ${BACKUP_UPLOAD//\{\}/$f}; else echo "Not uploaded: BACKUP_UPLOAD is not set" >&2; fi
 done
