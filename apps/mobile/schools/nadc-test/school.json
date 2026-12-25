@@ -1,0 +1,12 @@
+{
+  "schoolId": "01a2a7d2-68c3-7094-b88a-7b4a2cbc5bc9",
+  "name": "NADC Test",
+  "slug": "nadc-test",
+  "scheme": "nadctest",
+  "iosBundleId": "com.topsolves.nadc.test",
+  "androidPackage": "com.topsolves.nadc.test",
+  "easProjectId": "9e9e2822-a305-4a35-aec2-649d97a0ea85",
+  "apiUrl": "https://api.nadc.topsolves.com",
+  "design": "classic",
+  "colours": { "primary": "#1f4fbf", "onPrimary": "#ffffff", "primaryDark": "#8fb0ff", "onPrimaryDark": "#10203f" }
+}

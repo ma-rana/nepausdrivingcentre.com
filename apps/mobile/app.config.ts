@@ -13,7 +13,7 @@ const s = JSON.parse(text);
 const picture = (name: string) => (existsSync(join(base, name)) ? `./schools/${folder}/${name}` : undefined);
 
 const config: ExpoConfig = {
-  name: s.name, slug: s.slug, scheme: s.scheme, version: "0.1.0", orientation: "default", userInterfaceStyle: "automatic",
+  owner: "topsolves", name: s.name, slug: s.slug, scheme: s.scheme, version: "0.1.0", orientation: "default", userInterfaceStyle: "automatic",
   icon: picture("icon.png"),
   ios: { bundleIdentifier: s.iosBundleId, supportsTablet: true, infoPlist: { ITSAppUsesNonExemptEncryption: false } },
   // The login is kept on this phone only, never in a cloud backup.

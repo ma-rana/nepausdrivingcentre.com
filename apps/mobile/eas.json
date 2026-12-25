@@ -1,8 +1,9 @@
 {
   "cli": { "appVersionSource": "remote" },
   "build": {
-    "nepaus-test": { "distribution": "internal", "env": { "SCHOOL": "nepaus" }, "android": { "buildType": "apk" } },
-    "nepaus": { "autoIncrement": true, "env": { "SCHOOL": "nepaus" } }
+    "test": { "node": "22.22.2", "distribution": "internal", "env": { "SCHOOL": "nadc-test" }, "android": { "buildType": "apk" } },
+    "nepaus-test": { "node": "22.22.2", "distribution": "internal", "env": { "SCHOOL": "nepaus" }, "android": { "buildType": "apk" } },
+    "nepaus": { "node": "22.22.2", "autoIncrement": true, "env": { "SCHOOL": "nepaus" } }
   },
   "submit": { "nepaus": {} }
 }
