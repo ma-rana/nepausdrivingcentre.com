@@ -8,7 +8,7 @@ const items = async () => (await call("GET", "/checklist")).body.items as any[];
 const answer = (id: string, body: object, token = owner) => call("POST", `/checklist/${id}/status`, body, token);
 const ready = (title: string) => api.db.platform.checklistItem.updateMany({ where: { schoolId: a.schoolId, title }, data: { status: "READY_TO_CHECK" } });
 
-it("the owner sees both sides, and only the owner can finish what Top Solves built", async () => {
+it("the owner sees both sides, and only the owner can finish what Topsolves built", async () => {
   expect(await items()).toHaveLength(14);
   const one = (await items()).find((i) => i.title === "Bookings, packages and credits");
   expect((await answer(one.id, { status: "DONE" })).status).toBe(409); // not ready yet

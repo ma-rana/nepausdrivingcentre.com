@@ -63,7 +63,7 @@ export async function requireRoom(tx: Tx, schoolId: string, name: LimitName): Pr
   await lock(tx, `limit:${schoolId}:${name}`);
   const { used, max } = (await usage(tx, schoolId)).find((u) => u.name === name)!;
   if (used >= max) {
-    throw new AppError(409, "PLAN_LIMIT", "Your plan has no more places. Contact Top Solves for a bigger plan.", { name, used, max });
+    throw new AppError(409, "PLAN_LIMIT", "Your plan has no more places. Contact Topsolves for a bigger plan.", { name, used, max });
   }
 }
 

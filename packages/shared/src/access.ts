@@ -44,7 +44,7 @@ export function scopeFor(role: SchoolRole, permission: Permission): Scope {
 /** Each portal has its own login. An account for one can never open another. */
 export type Audience = "SCHOOL_APP" | "OWNER_PORTAL" | "ADMIN_PORTAL";
 
-/** Names no school may take as its Top Solves subdomain. */
+/** Names no school may take as its Topsolves subdomain. */
 export const RESERVED_SUBDOMAINS: ReadonlySet<string> = new Set([
   "www", "admin", "api", "portal", "mail", "status",
   "monitor", "security", "audits",

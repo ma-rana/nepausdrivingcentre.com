@@ -1,4 +1,4 @@
-# CLAUDE.md: Nepaus Driving Centre (driving school system by Top Solves)
+# CLAUDE.md: Nepaus Driving Centre (driving school system by Topsolves)
 
 > Read every session. Keep it short and current. Documents live ONLY in
 > `../nepausdrivingcentre-template/docs`. Code lives ONLY in `nepausdrivingcentre.com`.

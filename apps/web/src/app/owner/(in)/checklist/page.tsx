@@ -10,7 +10,7 @@ export default async function Page() {
   const { items } = await get(ChecklistView, "/checklist");
   const list = (side: "TOP_SOLVES" | "SCHOOL") => items.filter((i) => i.side === side).map((i) => (
     <li key={i.id}>
-      <strong>{i.title}</strong>: {i.side === "SCHOOL" && i.status === "READY_TO_CHECK" ? "Sent, Top Solves is checking" : STATUS[i.status]}
+      <strong>{i.title}</strong>: {i.side === "SCHOOL" && i.status === "READY_TO_CHECK" ? "Sent, Topsolves is checking" : STATUS[i.status]}
       {i.status !== "DONE" && i.plannedFor && <span className="soft"> (planned {showDate(i.plannedFor)})</span>}
       {i.approvedOn && <span className="soft"> ({showDate(i.approvedOn)})</span>}
       {i.schoolNote && <p className="soft">Your note: {i.schoolNote}</p>}
@@ -20,14 +20,14 @@ export default async function Page() {
           <Form action={answerChecklist.bind(null, i.id, "IN_PROGRESS")} button="Send" quiet><Field label="What should change?" name="note" max={1000} /></Form></details>
       </>}
       {i.side === "SCHOOL" && (i.status === "NOT_STARTED" || i.status === "IN_PROGRESS") && <details><summary>We have sent this</summary>
-        <Form action={answerChecklist.bind(null, i.id, "READY_TO_CHECK")} button="Tell Top Solves" quiet><Field label="Where is it?" name="note" max={1000} optional /></Form></details>}
+        <Form action={answerChecklist.bind(null, i.id, "READY_TO_CHECK")} button="Tell Topsolves" quiet><Field label="Where is it?" name="note" max={1000} optional /></Form></details>}
     </li>
   ));
   return (
     <>
-      <h1>Project with Top Solves</h1>
-      {items.length === 0 ? <p>There is no list yet. Top Solves adds it when the work starts.</p> : <div className="cols">
-        <section className="card"><h2>Top Solves is building</h2><ul className="plain">{list("TOP_SOLVES")}</ul></section>
+      <h1>Project with Topsolves</h1>
+      {items.length === 0 ? <p>There is no list yet. Topsolves adds it when the work starts.</p> : <div className="cols">
+        <section className="card"><h2>Topsolves is building</h2><ul className="plain">{list("TOP_SOLVES")}</ul></section>
         <section className="card"><h2>We need from you</h2><ul className="plain">{list("SCHOOL")}</ul></section>
       </div>}
     </>

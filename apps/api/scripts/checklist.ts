@@ -1,4 +1,4 @@
-// Top Solves updates a school's checklist, until the Top Solves portal exists:
+// Topsolves updates a school's checklist, until the Topsolves portal exists:
 //   npm run checklist -w @lms/api -- nadc                                       shows the list with numbers
 //   npm run checklist -w @lms/api -- nadc 3 READY_TO_CHECK --planned 2027-02-01 changes number 3
 import { parseArgs } from "node:util";

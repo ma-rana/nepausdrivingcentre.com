@@ -54,7 +54,7 @@ export class SchoolController {
       // The log keeps ids only. Names are looked up now, so a deleted person's name is not in it.
       return { rows, people: new Map((await tx.user.findMany({ where: { schoolId, id: { in: rows.flatMap((r) => r.actorId ?? []) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name])) };
     });
-    const nameOf = (r: (typeof rows)[number]) => (r.actorType === "SYSTEM" ? "The system" : r.actorType === "PLATFORM_ADMIN" ? "Top Solves" : people.get(r.actorId ?? "") ?? "Unknown");
+    const nameOf = (r: (typeof rows)[number]) => (r.actorType === "SYSTEM" ? "The system" : r.actorType === "PLATFORM_ADMIN" ? "Topsolves" : people.get(r.actorId ?? "") ?? "Unknown");
     const items = rows.slice(0, limit).map((r) => ({ ...r, at: r.createdAt.toISOString(), actor: nameOf(r) }));
     return AuditList.parse({ items, nextCursor: rows.length > limit ? items.at(-1)!.id : null });
   }

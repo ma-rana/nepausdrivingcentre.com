@@ -1,4 +1,4 @@
-// Card payments. The money goes straight to the school's own Stripe account; Top Solves never holds it.
+// Card payments. The money goes straight to the school's own Stripe account; Topsolves never holds it.
 // Stripe is never called inside a transaction, and only its signed webhook marks a card payment as paid.
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { CheckoutInput, formatAud } from "@lms/shared";

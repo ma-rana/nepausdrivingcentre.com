@@ -1,4 +1,4 @@
-// The development checklist between Top Solves and one school.
+// The development checklist between Topsolves and one school.
 import { z } from "zod";
 import type { Transitions } from "./state";
 
@@ -6,7 +6,7 @@ export const CHECKLIST_STATUSES = ["NOT_STARTED", "IN_PROGRESS", "READY_TO_CHECK
 export type ChecklistStatus = (typeof CHECKLIST_STATUSES)[number];
 export type ChecklistSide = "TOP_SOLVES" | "SCHOOL";
 
-/** What the owner may do. Nobody but the owner can finish something that Top Solves built. */
+/** What the owner may do. Nobody but the owner can finish something that Topsolves built. */
 export const OWNER_CHECKLIST: Record<ChecklistSide, Transitions<ChecklistStatus>> = {
   TOP_SOLVES: { NOT_STARTED: [], IN_PROGRESS: [], READY_TO_CHECK: ["DONE", "IN_PROGRESS"], DONE: [] },
   SCHOOL: { NOT_STARTED: ["READY_TO_CHECK"], IN_PROGRESS: ["READY_TO_CHECK"], READY_TO_CHECK: [], DONE: [] },

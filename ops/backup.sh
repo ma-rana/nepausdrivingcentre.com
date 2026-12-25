@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 # Daily backup: dump, encrypt with the PUBLIC key, upload. The private key is never on the server.
 # Cron: 15 17 * * * bash /var/www/<project>/ops/backup.sh, as root   (17:15 UTC is night in both cities)
-# Needs: BACKUP_KEY (gpg key id or email). BACKUP_UPLOAD is a command that gets the file's path, such as
-#   BACKUP_UPLOAD='aws s3 cp --region ap-southeast-2 {} s3://<bucket>/daily/'
+# Settings in ops/backup.env (root only, mode 600):
+#   BACKUP_KEY   gpg key id or email
+#   B2_ENDPOINT, B2_BUCKET, B2_KEY_ID, B2_KEY   from ops/backup-bucket.mjs; the key can only add files
+#   BACKUP_PING  optional: an address that is told when it worked
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 [ -f ops/backup.env ] && . ops/backup.env
 : "${BACKUP_KEY:?Set BACKUP_KEY in ops/backup.env}"
+# Sends one file with plain curl. The key goes in through stdin, so it is not visible in the list of processes.
+b2() { # <file> <folder>
+  printf 'user = "%s:%s"\n' "$B2_KEY_ID" "$B2_KEY" | curl -K - -fsS --retry 3 --connect-timeout 20 -o /dev/null -T "$1" \
+    --aws-sigv4 "aws:amz:$(cut -d. -f2 <<< "$B2_ENDPOINT"):s3" -H "x-amz-content-sha256: $(sha256sum < "$1" | cut -d' ' -f1)" \
+    -H "Content-MD5: $(openssl dgst -md5 -binary "$1" | base64)" "${B2_SCHEME:-https}://$B2_ENDPOINT/$B2_BUCKET/$2/$(basename "$1")"
+}
 DIR=${BACKUP_DIR:-/var/backups/lms}
 DUMP=${BACKUP_DUMP:-runuser -u postgres -- pg_dump -Fc lms}
 mkdir -p "$DIR"
@@ -20,7 +28,10 @@ mv "$FILE.part" "$FILE"
 PHOTOS="${FILE%.dump.gpg}.files.tar.gpg"
 ${BACKUP_FILES:-tar -C $(sed -n s/^FILES_DIR=//p .env) -cf - .} | gpg --batch --yes --trust-model always --encrypt --recipient "$BACKUP_KEY" --output "$PHOTOS"
 for f in "$FILE" "$PHOTOS"; do
-  if [ -n "${BACKUP_UPLOAD:-}" ]; then ${BACKUP_UPLOAD//\{\}/$f}; else echo "Not uploaded: BACKUP_UPLOAD is not set" >&2; fi
+  if [ -n "${B2_BUCKET:-}" ]; then
+    b2 "$f" daily
+    [ "${BACKUP_DAY:-$(date -u +%d)}" != 01 ] || b2 "$f" monthly
+  elif [ -n "${BACKUP_UPLOAD:-}" ]; then ${BACKUP_UPLOAD//\{\}/$f}; else echo "Not uploaded: no storage in ops/backup.env" >&2; fi
 done
 # Two days stay here. The storage keeps 14 daily and 6 monthly copies by its own rules.
 find "$DIR" -name 'lms-*.gpg' -mtime +2 -delete

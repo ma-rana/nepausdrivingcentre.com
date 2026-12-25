@@ -34,7 +34,7 @@ export class AdminAuth {
   }
   /** A new password or a new two-step secret ends every login that was made before it. */
   private stamp = (a: { passwordHash: string; totpSecretEnc: string | null }) => createHash("sha256").update(`${a.passwordHash}|${a.totpSecretEnc}`).digest("base64url").slice(0, 22);
-  /** An admin of this school, or Top Solves. Read each time, so a removed admin stops at once. */
+  /** An admin of this school, or Topsolves. Read each time, so a removed admin stops at once. */
   private find = (schoolId: string, who: { id: string } | { email: string }) =>
     this.db.platform.platformAdmin.findFirst({ where: { ...who, status: "ACTIVE", OR: [{ isTopSolves: true }, { adminSchools: { some: { schoolId } } }] } });
   private event = (schoolId: string, type: SecurityEventType, success: boolean, ip: string, adminId?: string) =>

@@ -25,7 +25,7 @@ export class Schools {
     return { ownDomain: host.replace(/^portal\./, "") };
   }
 
-  /** The address in emails: the school's own portal, or its Top Solves address until it has one. */
+  /** The address in emails: the school's own portal, or its Topsolves address until it has one. */
   portalUrl(school: { subdomain: string; ownDomain: string | null }, path: string): string {
     const host = school.ownDomain ? `portal.${school.ownDomain}` : `${school.subdomain}.${this.env.PLATFORM_DOMAIN}`;
     return this.env.NODE_ENV === "production" ? `https://${host}${path}` : `http://${host}:${this.env.WEB_PORT}${path}`;

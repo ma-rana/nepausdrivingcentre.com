@@ -11,7 +11,7 @@ export default async function Page() {
       <h1>Website</h1>
       <section className="card"><h2>Addresses</h2><ul className="plain">
         <li>Public website: {w.ownDomain ?? "not connected yet"}</li><li>This portal: {w.portal}</li>{w.ownDomain && <li>Security portal, for admins only: admin.{w.ownDomain}</li>}</ul>
-        <p className="soft">Prices come from <a href="/packages">Packages</a>, phone and address from <a href="/branches">Branches</a>, and the rules from <a href="/policies">Policies</a>. Top Solves connects a new address.</p></section>
+        <p className="soft">Prices come from <a href="/packages">Packages</a>, phone and address from <a href="/branches">Branches</a>, and the rules from <a href="/policies">Policies</a>. Topsolves connects a new address.</p></section>
       {w.branches.map((b) => (
         <section className="card" key={b.id}><h2>{b.name}</h2>
           <Form action={saveWebsite.bind(null, b.id)} button={`Save ${b.name}`}>

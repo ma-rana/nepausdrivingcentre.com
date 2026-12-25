@@ -25,5 +25,5 @@ await db.onModuleDestroy();
 console.log(`Test schools:
   http://portal.nepaus.localhost:${env.WEB_PORT}   owner@nadc.example
   http://portal.demo.localhost:${env.WEB_PORT}     owner@demo.example
-  http://nadc.${env.PLATFORM_DOMAIN}:${env.WEB_PORT}   the same portal, at the Top Solves address
+  http://nadc.${env.PLATFORM_DOMAIN}:${env.WEB_PORT}   the same portal, at the Topsolves address
   Password for every test account: ${PASSWORD}`);

@@ -15,7 +15,7 @@ import { hoursOf, Sites, TEAM } from "../site/sites";
 import { Schools } from "./schools";
 
 const MUTE = "muteAnnouncements", mine = (userId: string) => `USER:${userId}`;
-/** A switch that Top Solves turned off hides the feature and keeps its data. Without a row it is on. */
+/** A switch that Topsolves turned off hides the feature and keeps its data. Without a row it is on. */
 export async function requireFeature(tx: Tx, schoolId: string, name: "ANNOUNCEMENTS" | "DATA_EXPORT"): Promise<void> {
   const row = await tx.schoolFeature.findFirst({ where: { schoolId, name } });
   if (row && (!row.enabled || (row.endsAt && row.endsAt <= new Date()))) throw new AppError(403, "FEATURE_OFF", "This is not part of the school's plan");
