@@ -3,6 +3,7 @@
 # It never touches an existing database. Run it where the private key is, not on the live server.
 set -euo pipefail
 FILE=${1:?file} DB=${2:?new database name} URL=${RESTORE_URL:?Set RESTORE_URL to a superuser address, without the database name}
+[ -s "$FILE" ] || { echo "There is no file $FILE. Nothing was changed." >&2; exit 1; }
 [[ "$DB" =~ ^[a-z_]+$ ]] || { echo "Use small letters and _ in the name" >&2; exit 1; }
 if [ "$(psql -XAt "$URL/postgres" -c "SELECT count(*) FROM pg_database WHERE datname = '$DB'")" != 0 ]; then echo "$DB already exists. Choose a new name." >&2; exit 1; fi
 psql -XAtq "$URL/postgres" -c "CREATE DATABASE $DB"
