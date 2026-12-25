@@ -30,8 +30,8 @@ sudo -u postgres psql -XAtqc "CREATE ROLE other_project LOGIN PASSWORD 'x'"
 if PGPASSWORD=x psql -h 127.0.0.1 -U other_project lms -c 'SELECT 1' > /dev/null 2>&1; then echo "another project can open our database"; false; fi; echo "ok database is private"
 
 # Nginx with the real files and an invented certificate
-for name in lms-platform nepausdrivingcentre.com; do sudo mkdir -p /etc/letsencrypt/live/$name; sudo openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=test -keyout /etc/letsencrypt/live/$name/privkey.pem -out /etc/letsencrypt/live/$name/fullchain.pem 2> /dev/null; done
-sudo cp ops/nginx.platform.conf /etc/nginx/conf.d/a.conf; sudo cp ops/nginx.school.conf /etc/nginx/conf.d/b.conf
+for name in lms-platform lms-nepaus-portals nepausdrivingcentre.com; do sudo mkdir -p /etc/letsencrypt/live/$name; sudo openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=test -keyout /etc/letsencrypt/live/$name/privkey.pem -out /etc/letsencrypt/live/$name/fullchain.pem 2> /dev/null; done
+sudo cp ops/nginx.platform.conf /etc/nginx/conf.d/a.conf; sudo cp ops/nginx.school.conf /etc/nginx/conf.d/b.conf; sudo cp ops/nginx.site.conf /etc/nginx/conf.d/c.conf
 sudo systemctl stop apache2 2> /dev/null || true # GitHub's machine brings its own web server
 echo "ports 80 and 443: $(sudo ss -Hltnp | awk '$4 ~ /:(80|443)$/ {print $4, $6}' | tr '\n' ' ')"
 sudo nginx -t; sudo systemctl restart nginx
@@ -40,5 +40,8 @@ ok https://portal.nepausdrivingcentre.com/login 10 -k --resolve portal.nepausdri
 
 # A school, the services after a restart, and a backup
 (cd $APP && sudo -u nadc npm run create-school -w @lms/api -- --name "Test School" --subdomain nadc --owner-name "Test Owner" --owner-email owner@example.test --invoice-prefix TEST) | grep "School id" > /dev/null; echo "ok school"
+(cd $APP && sudo -u nadc npm run school-domain -w @lms/api -- nadc nepausdrivingcentre.com) | grep "portal.nepausdrivingcentre.com" > /dev/null; echo "ok own domain"
+# The wrong password proves that the portal's address finds the school
+[ "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -d '{"school":{"host":"portal.nepausdrivingcentre.com"},"audience":"OWNER_PORTAL","email":"x@example.test","password":"not-the-password"}' http://127.0.0.1:4300/auth/login)" = 401 ]; echo "ok own domain finds the school"
 sudo gpg --batch --quiet --passphrase '' --quick-gen-key backup@example.test
 sudo BACKUP_KEY=backup@example.test bash $APP/ops/backup.sh; [ "$(sudo ls /var/backups/lms | wc -l)" = 2 ]; echo "ok backup"
