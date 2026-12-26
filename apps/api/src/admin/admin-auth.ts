@@ -35,9 +35,9 @@ export class AdminAuth {
   }
   /** A new password or a new two-step secret ends every login that was made before it. */
   private stamp = (a: { passwordHash: string; totpSecretEnc: string | null }) => createHash("sha256").update(`${a.passwordHash}|${a.totpSecretEnc}`).digest("base64url").slice(0, 22);
-  /** An admin of this school, or Topsolves. Read each time, so a removed admin stops at once. */
+  /** The security portal is for an admin of this school, never for Topsolves: there it could lock an owner without the messages and the stop of emergency help. Read each time, so a removed admin stops at once. */
   private find = (portal: AdminPortal, schoolId: string, who: { id: string } | { email: string }) =>
-    this.db.platform.platformAdmin.findFirst({ where: { ...who, status: "ACTIVE", OR: [{ isTopSolves: true }, ...(portal === "ADMIN_PORTAL" ? [{ adminSchools: { some: { schoolId } } }] : [])] } });
+    this.db.platform.platformAdmin.findFirst({ where: { ...who, status: "ACTIVE", ...(portal === "ADMIN_PORTAL" ? { isTopSolves: false, adminSchools: { some: { schoolId } } } : { isTopSolves: true }) } });
   private event = (schoolId: string, type: SecurityEventType, success: boolean, ip: string, adminId?: string) =>
     this.db.inSchool(schoolId, (tx) => writeSecurityEvent(tx, { schoolId, type, success, ip, detail: { admin: adminId ?? true } }));
 

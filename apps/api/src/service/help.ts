@@ -35,7 +35,10 @@ export class Help {
       await this.lock(tx, schoolId);
       if (await this.open(tx, schoolId)) throw new AppError(409, "HELP_IS_ON", "Emergency help is already on");
       // An owner who stopped it can be reached, so from then on it is theirs to allow.
-      if (!owner && (await this.rows(tx, schoolId, DAY)).some((r) => r.action === "help.ended" && r.actorType === "USER")) throw new AppError(403, "OWNER_STOPPED_HELP", "The owner stopped the help in the last 24 hours. Ask them to allow it.");
+      const past = owner ? [] : await this.rows(tx, schoolId, DAY);
+      if (past.some((r) => r.action === "help.ended" && r.actorType === "USER")) throw new AppError(403, "OWNER_STOPPED_HELP", "The owner stopped the help in the last 24 hours. Ask them to allow it.");
+      // One hour a day without an owner. Otherwise it could be restarted every hour while the owner cannot get in to stop it.
+      if (past.some((r) => r.action === "help.started")) throw new AppError(403, "HELP_USED", "Topsolves started the help itself in the last 24 hours. Ask an owner to allow it.");
       const id = randomUUID(), branch = await tx.branch.findFirst({ where: { schoolId }, orderBy: { createdAt: "asc" }, select: { timeZone: true } });
       await writeAudit(tx, { schoolId, actor, action: owner ? "help.allowed" : "help.started", recordType: RECORD, recordId: id, reason });
       await tellOwners(tx, this.jobs, schoolId, { type: "SERVICE", onceKey: `help:${id}`, title: owner ? "Emergency help is on" : "Topsolves started emergency help",

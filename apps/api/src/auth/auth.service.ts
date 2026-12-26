@@ -104,7 +104,7 @@ export class AuthService {
       const { trustedDevice } = input;
       const trusted = user.totpConfirmedAt && trustedDevice && (await this.db.inSchool(schoolId, async (tx) => ((await this.sessions.isTrusted(tx, user, trustedDevice)) ? this.start(tx, user, { ...input, ip, trusted: true }) : null)));
       if (trusted) return { next: "DONE", tokens: trusted };
-      const challenge = await this.sessions.challenge({ userId: user.id, schoolId, audience: input.audience });
+      const challenge = await this.sessions.challenge({ userId: user.id, schoolId, audience: input.audience, stamp: hashToken(user.passwordHash) });
       return { next: user.totpConfirmedAt ? "TWO_STEP" : "SET_UP_TWO_STEP", challenge };
     }
     const tokens = await this.db.inSchool(schoolId, (tx) => this.start(tx, user, { ...input, ip }));
@@ -120,7 +120,7 @@ export class AuthService {
 
   private async challenged(tx: Tx, c: Challenge): Promise<User> {
     const user = await tx.user.findFirst({ where: { schoolId: c.schoolId, id: c.userId, status: "ACTIVE" } });
-    if (!user) throw notLoggedIn();
+    if (!user || hashToken(user.passwordHash) !== c.stamp) throw notLoggedIn();
     return user;
   }
 

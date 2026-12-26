@@ -18,6 +18,8 @@ export interface Challenge {
   userId: string;
   schoolId: string;
   audience: Audience;
+  /** Of the password at that moment. After a new password or a reset, a half-finished login is worth nothing. */
+  stamp: string;
 }
 
 @Injectable()
@@ -152,12 +154,12 @@ export class Sessions {
   }
 
   challenge(c: Challenge): Promise<string> {
-    return this.sign({ school: c.schoolId, for: c.audience }, CHALLENGE, c.userId, new Date(Date.now() + 5 * 60_000));
+    return this.sign({ school: c.schoolId, for: c.audience, stamp: c.stamp }, CHALLENGE, c.userId, new Date(Date.now() + 5 * 60_000));
   }
 
   async readChallenge(token: string): Promise<Challenge> {
     const claims = await this.read(token, CHALLENGE);
     if (!claims?.sub) throw notLoggedIn();
-    return { userId: claims.sub, schoolId: String(claims.school), audience: claims.for as Audience };
+    return { userId: claims.sub, schoolId: String(claims.school), audience: claims.for as Audience, stamp: String(claims.stamp) };
   }
 }

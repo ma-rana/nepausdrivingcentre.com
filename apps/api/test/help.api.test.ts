@@ -89,6 +89,34 @@ describe("emergency help", () => {
     expect((await call("POST", "/service/help/end", {})).body.code).toBe("HELP_IS_OFF");
     expect((await audit()).map((r) => r.action)).toEqual(["help.started", "help.looked", "help.ended", "help.allowed", "help.end_logins", "help.ended"]);
   });
+  it("Topsolves can start it by itself once in 24 hours, so an owner who is locked out is not worn down", async () => {
+    const t = await team(); await start(t);
+    expect((await call("POST", "/topsolves/help/end", {}, t)).status).toBe(200);
+    expect((await start(t)).body.code).toBe("HELP_USED");
+    expect((await call("POST", "/service/help", { reason: "We still need you" })).status).toBe(200);
+  });
+  it("cannot go around it through the security portal, not even with a row for the school", async () => {
+    const email = `side${Date.now()}@topsolves.example`, { ownDomain } = await api.db.platform.school.findUniqueOrThrow({ where: { id: a.schoolId }, select: { ownDomain: true } });
+    const { id } = await api.db.platform.platformAdmin.create({ data: { email, passwordHash: await hashPassword(PASSWORD), isTopSolves: true, adminSchools: { create: { schoolId: a.schoolId } } } });
+    const login = () => api.call("POST", "/admin/login", { body: { host: `admin.${ownDomain}`, email, password: PASSWORD } });
+    expect((await login()).status).toBe(401);
+    await api.db.platform.platformAdmin.update({ where: { id }, data: { isTopSolves: false } });
+    expect((await login()).status).toBe(200); // the school's own admin still can
+  });
+  it("a locked owner still gets the message", async () => {
+    await inA((tx) => tx.user.updateMany({ where: { schoolId: a.schoolId, role: "OWNER" }, data: { status: "LOCKED" } }));
+    await start(await team());
+    const [n] = await told();
+    expect(n).toMatchObject({ title: "Topsolves started emergency help" });
+    const { Mailer } = await import("../src/jobs/mailer"), mailer = api.app.get(Mailer);
+    await mailer.notify({ schoolId: a.schoolId, notificationId: n!.id });
+    expect(mailer.sent.at(-1)).toMatchObject({ to: "owner@a.example", subject: "Topsolves started emergency help" });
+  });
+  it("a login that was half finished before the reset is worth nothing after it", async () => {
+    const { challenge } = (await api.login("a", "owner", "OWNER_PORTAL")).body, t = await team(); await start(t);
+    expect((await act(t, (await find(t)).body.person.id, "RESET_TWO_STEP")).status).toBe(200);
+    expect((await api.call("POST", "/auth/two-step/setup", { body: { challenge } })).status).toBe(401);
+  });
   it("the owner can allow it while the school is paused", async () => {
     await api.db.platform.school.update({ where: { id: a.schoolId }, data: { status: "PAUSED" }, select: { id: true } });
     expect((await call("POST", "/service/help", { reason: "We cannot log in any more" })).status).toBe(200);

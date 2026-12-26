@@ -17,7 +17,7 @@ async function person(isTopSolves = true, schoolId = a.schoolId) {
   return { id, email };
 }
 async function team(schoolId = a.schoolId, portal = "topsolves") {
-  const who = await person(), login = await api.call("POST", `/${portal}/login`, { body: { host: await host(schoolId), email: who.email, password: PASSWORD } });
+  const who = await person(portal === "topsolves", schoolId), login = await api.call("POST", `/${portal}/login`, { body: { host: await host(schoolId), email: who.email, password: PASSWORD } });
   const { challenge } = login.body, { secret } = (await api.call("POST", `/${portal}/two-step/setup`, { body: { challenge } })).body;
   const done = await api.call("POST", `/${portal}/two-step`, { body: { challenge, code: codeFor(secret) } });
   expect(done.status).toBe(200);
