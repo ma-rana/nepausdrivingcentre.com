@@ -44,4 +44,4 @@ ok https://portal.nepausdrivingcentre.com/login 10 -k --resolve portal.nepausdri
 # The wrong password proves that the portal's address finds the school
 [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -d '{"school":{"host":"portal.nepausdrivingcentre.com"},"audience":"OWNER_PORTAL","email":"x@example.test","password":"not-the-password"}' http://127.0.0.1:4300/auth/login)" = 401 ]; echo "ok own domain finds the school"
 sudo gpg --batch --quiet --passphrase '' --quick-gen-key backup@example.test
-sudo BACKUP_KEY=backup@example.test bash $APP/ops/backup.sh; [ "$(sudo ls /var/backups/lms | wc -l)" = 2 ]; echo "ok backup"
+sudo BACKUP_KEY=backup@example.test bash $APP/ops/backup.sh; [ "$(sudo ls /var/backups/lms | wc -l)" = 2 ]; [ "$(sudo -u postgres psql -XAt lms -c "SELECT count(*) FROM webhook_events WHERE provider = 'backup'")" = 1 ]; echo "ok backup"

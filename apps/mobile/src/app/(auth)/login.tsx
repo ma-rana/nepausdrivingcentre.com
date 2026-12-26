@@ -1,14 +1,14 @@
 import { LoginResponse, Ok } from "@lms/shared";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Platform } from "react-native";
+import { Platform, View } from "react-native";
 import { open, Refused } from "../../lib/api";
 import { config } from "../../lib/config";
 import { useSession } from "../../lib/session";
-import { Button, Card, Input, Screen, T, useAction } from "../../lib/ui";
+import { Button, Card, Icon, Input, Screen, T, useAction, useColours } from "../../lib/ui";
 
 export default function Login() {
-  const { login } = useSession(), { run, problem } = useAction();
+  const c = useColours(), { login } = useSession(), { run, problem } = useAction();
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [unconfirmed, setUnconfirmed] = useState(false), [sent, setSent] = useState(false);
   const go = () => run(async () => {
     setUnconfirmed(false);
@@ -22,8 +22,11 @@ export default function Login() {
   });
   return (
     <Screen>
-      <T kind="title">Log in</T>
-      <Card>
+      <View style={{ alignItems: "center", gap: 14, paddingTop: 36, paddingBottom: 12 }}>
+        <View style={{ width: 76, height: 76, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: c.main }}><Icon name="car-sport" size={40} color={c.onMain} /></View>
+        <T kind="title">{config.name}</T><T kind="soft">Book lessons and see your progress</T>
+      </View>
+      <Card title="Log in">
         <Input label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="username" />
         <Input label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" textContentType="password" onSubmitEditing={go} />
         {problem}

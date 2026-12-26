@@ -3,6 +3,7 @@ import { AuditList, Me, PageQuery, PublicSchool, SchoolLocator } from "@lms/shar
 import { Allow, LoggedIn, Public, Who, type Principal } from "../auth/access";
 import { Database } from "../core/database";
 import { AppError, parse } from "../core/errors";
+import { featuresOff } from "./features";
 import { Schools } from "./schools";
 
 @Controller()
@@ -32,17 +33,20 @@ export class SchoolController {
   /** For the registration form. */
   @Public() @Get("schools/public")
   async publicSchool(@Query() query: unknown) {
-    const { id: schoolId, name } = await this.schools.find(parse(SchoolLocator, query));
+    const { id: schoolId, name, ownDomain } = await this.schools.find(parse(SchoolLocator, query));
     const branches = await this.db.inSchool(schoolId, (tx) =>
       tx.branch.findMany({ where: { schoolId, status: "ACTIVE" }, select: { id: true, name: true, city: true }, orderBy: { name: "asc" } }));
-    return PublicSchool.parse({ id: schoolId, name, branches });
+    return PublicSchool.parse({ id: schoolId, name, branches, ownDomain });
   }
 
   @LoggedIn() @Get("me")
   async me(@Who() { schoolId, userId }: Principal) {
-    return Me.parse(await this.db.inSchool(schoolId, (tx) => tx.user.findFirst({
-      where: { schoolId, id: userId },
-      select: { id: true, name: true, email: true, role: true, school: { select: { id: true, name: true, status: true } } },
+    return Me.parse(await this.db.inSchool(schoolId, async (tx) => ({
+      ...(await tx.user.findFirst({
+        where: { schoolId, id: userId },
+        select: { id: true, name: true, email: true, role: true, school: { select: { id: true, name: true, status: true } } },
+      })),
+      off: [...(await featuresOff(tx, schoolId))],
     })));
   }
 

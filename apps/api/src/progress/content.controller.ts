@@ -6,6 +6,7 @@ import { Database, type Tx } from "../core/database";
 import { AppError, notFound, parse } from "../core/errors";
 import { writeAudit } from "../core/records";
 import { actor, idFrom } from "../people/common";
+import { featuresOff, requireFeature } from "../school/features";
 import { cardState, checkers, nextCard, showCard, showQuestion } from "./content";
 
 interface Starter { skill: string; goal: string; steps: string[]; commonMistake: string; safetyCheck: string; notes: Record<string, string>; questions: { text: string; right: string; wrong: string[]; why: string; states: string[] }[] }
@@ -18,6 +19,7 @@ export class ContentController {
   async list(@Who() who: Principal) {
     const { schoolId, userId, role } = who;
     return Content.parse(await this.db.inSchool(schoolId, async (tx) => {
+      const off = await featuresOff(tx, schoolId);
       const person = { where: { schoolId, userId }, include: { branch: { select: { state: true } } } };
       const student = role === "STUDENT" ? await tx.student.findFirstOrThrow(person) : null;
       const state = role === "OWNER" ? null : (student ?? (await tx.instructor.findFirstOrThrow(person))).branch.state;
@@ -27,7 +29,7 @@ export class ContentController {
       const questions = student ? [] : await tx.question.findMany({ where: { schoolId, skill: hidden, ...(state ? { states: { has: state } } : {}) }, orderBy: { id: "asc" } });
       const reads = student ? new Set((await tx.lessonCardRead.findMany({ where: { schoolId, studentId: student.id } })).map((r) => r.cardId)) : null;
       const names = student ? new Map<string, string>() : await checkers(tx, schoolId, [...cards, ...questions]);
-      return { skills, cards: cards.map((c) => showCard(c, names, reads?.has(c.id))), questions: questions.map((q) => showQuestion(q, names)), nextCardId: student ? (await nextCard(tx, schoolId, student))?.id ?? null : null };
+      return { skills, cards: off.has("LESSON_CARDS") ? [] : cards.map((c) => showCard(c, names, reads?.has(c.id))), questions: off.has("SESSION_QUIZ") ? [] : questions.map((q) => showQuestion(q, names)), nextCardId: student && !off.has("LESSON_CARDS") ? (await nextCard(tx, schoolId, student))?.id ?? null : null };
     }));
   }
 
@@ -36,6 +38,7 @@ export class ContentController {
   async starter(@Who() who: Principal) {
     const { schoolId } = who, draft = JSON.parse(readFileSync(new URL("../../content/starter-cards.json", import.meta.url), "utf8")) as Starter[];
     await this.db.inSchool(schoolId, async (tx) => {
+      await requireFeature(tx, schoolId, "LESSON_CARDS");
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cards:${schoolId}`}, 0))`;
       if (await tx.skill.count({ where: { schoolId } })) throw new AppError(409, "ALREADY_THERE", "There are already skills. The draft is only for an empty list.");
       const used = new Set((await tx.branch.findMany({ where: { schoolId, status: "ACTIVE" }, select: { state: true } })).map((b) => b.state));
@@ -81,6 +84,7 @@ export class ContentController {
   async saveCard(@Who() who: Principal, @Body() body: unknown) {
     const { state, note, skillId, ...text } = parse(CardInput, body), { schoolId } = who;
     return Created.parse(await this.db.inSchool(schoolId, async (tx) => {
+      await requireFeature(tx, schoolId, "LESSON_CARDS");
       await this.skill(tx, schoolId, skillId);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cards:${schoolId}`}, 0))`;
       const was = (await tx.lessonCard.findMany({ where: { schoolId, skillId } })).find((c) => cardState(c) === state);
@@ -98,6 +102,7 @@ export class ContentController {
   async addQuestion(@Who() who: Principal, @Body() body: unknown) {
     const { schoolId } = who, input = parse(QuestionInput, body);
     return Created.parse(await this.db.inSchool(schoolId, async (tx) => {
+      await requireFeature(tx, schoolId, "SESSION_QUIZ");
       await this.skill(tx, schoolId, input.skillId);
       const q = await tx.question.create({ data: { schoolId, ...this.question(input) } });
       await writeAudit(tx, { schoolId, actor: actor(who), action: "question.added", recordType: "question", recordId: q.id, after: { state: input.state } });
@@ -110,6 +115,7 @@ export class ContentController {
     await this.db.inSchool(schoolId, async (tx) => {
       const { count } = await tx.question.updateMany({ where: { schoolId, id }, data: this.question(input) });
       if (!count) throw notFound();
+      await requireFeature(tx, schoolId, "SESSION_QUIZ"); // refused: the change above is undone
       await this.skill(tx, schoolId, input.skillId);
       await writeAudit(tx, { schoolId, actor: actor(who), action: "question.changed", recordType: "question", recordId: id, after: { state: input.state } });
     });
@@ -147,6 +153,7 @@ export class ContentController {
     await this.db.inSchool(schoolId, async (tx) => {
       const { branch } = await tx.instructor.findFirstOrThrow({ where: { schoolId, userId: who.userId }, include: { branch: true } });
       const id = await work(tx, branch.state);
+      await requireFeature(tx, schoolId, recordType === "question" ? "SESSION_QUIZ" : "LESSON_CARDS");
       if (id) await writeAudit(tx, { schoolId, actor: actor(who), action: `${recordType}.approved`, recordType, recordId: id, after: { state: branch.state } });
     });
     return Ok.parse({ ok: true });
@@ -158,6 +165,7 @@ export class ContentController {
       const student = await tx.student.findFirstOrThrow({ where: { schoolId, userId }, include: { branch: true } });
       const card = await tx.lessonCard.findFirst({ where: { schoolId, id: idFrom(param), publishedAt: { not: null } } });
       if (!card || cardState(card) !== student.branch.state) throw notFound();
+      await requireFeature(tx, schoolId, "LESSON_CARDS");
       await tx.lessonCardRead.createMany({ data: { schoolId, cardId: card.id, studentId: student.id }, skipDuplicates: true });
     });
     return Ok.parse({ ok: true });

@@ -35,6 +35,11 @@ import { AdminController } from "./admin/admin.controller";
 import { Alerts } from "./admin/alerts";
 import { OfficeController } from "./school/office.controller";
 import { Reports } from "./school/reports";
+import { ServiceController } from "./service/service.controller";
+import { ServiceNews } from "./service/service-news";
+import { Help } from "./service/help";
+import { ServiceViews } from "./service/service-view";
+import { TopsolvesController } from "./service/topsolves.controller";
 import { Cards } from "./shop/cards";
 import { PaymentsController } from "./shop/payments.controller";
 import { ShopController } from "./shop/shop.controller";
@@ -46,12 +51,12 @@ export class AppModule {
   static with(env: Env): DynamicModule {
     return {
       module: AppModule,
-      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController, BookingsController, ShopController, MessagesController, SettingsController, ChecklistController, ContentController, ProgressController, PaymentsController, OfficeController, AdminController],
+      controllers: [AuthController, SchoolController, BranchesController, StudentsController, InstructorsController, BookingsController, ShopController, MessagesController, SettingsController, ChecklistController, ContentController, ProgressController, PaymentsController, OfficeController, AdminController, ServiceController, TopsolvesController],
       providers: [
         { provide: ENV, useValue: env },
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
-        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, Push, LessonMessages, ExpiryWarnings, Bookings, Holds, Deletion, Sketches, Cards, AdminAuth, Alerts, Reports, Sites,
+        Database, RateLimit, Schools, Sessions, TwoStep, AuthService, Jobs, Mailer, Push, LessonMessages, ExpiryWarnings, Bookings, Holds, Deletion, Sketches, Cards, AdminAuth, Alerts, Reports, Sites, Help, ServiceViews, ServiceNews,
       ],
     };
   }

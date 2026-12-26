@@ -1,6 +1,7 @@
 import { StudentList, StudentStatus } from "@lms/shared";
 import { get } from "../../../../lib/api";
-import { STATUS } from "../../../../lib/fields";
+import { STATUS, StudentBadge } from "../../../../lib/fields";
+import { Empty, Head, Person } from "../../../../lib/frame";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
@@ -9,15 +10,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const { items, nextCursor } = await get(StudentList, `/students?${query({ status, cursor: q.after })}`);
   return (
     <>
-      <div className="row"><h1>Students</h1><a className="button" href="/students/new">Add a student</a></div>
-      <p className="row"><a href="/students">All</a>{StudentStatus.options.map((s) => (
+      <Head title="Students"><a className="button" href="/students/new">Add a student</a></Head>
+      <nav className="tabs" aria-label="Status"><a href="/students" aria-current={status ? undefined : "page"}>All</a>{StudentStatus.options.map((s) => (
         <a key={s} href={`/students?status=${s}`} aria-current={s === status ? "page" : undefined}>{STATUS[s]}</a>
-      ))}</p>
-      {items.length === 0 ? <p>No students here.</p> : (
+      ))}</nav>
+      {items.length === 0 ? <section className="card"><Empty title="No students here" /></section> : (
         <div className="card table"><table>
-          <thead><tr><th>Name</th><th>Email</th><th>Branch</th><th>Status</th></tr></thead>
+          <thead><tr><th>Name</th><th className="wide-only">Email</th><th>Branch</th><th>Status</th></tr></thead>
           <tbody>{items.map((s) => (
-            <tr key={s.id}><td><a href={`/students/${s.id}`}>{s.name}</a></td><td>{s.email}</td><td>{s.branch}</td><td>{STATUS[s.status]}</td></tr>
+            <tr key={s.id}><td><Person name={s.name}><a href={`/students/${s.id}`}>{s.name}</a></Person></td><td className="wide-only">{s.email}</td><td>{s.branch}</td><td><StudentBadge status={s.status} /></td></tr>
           ))}</tbody>
         </table></div>
       )}

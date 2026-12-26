@@ -16,7 +16,7 @@ export default async function Page() {
       <div className="cols">
         <section className="card"><h2>Card payments</h2>
           <p>Students pay in the app with Stripe. The money goes straight to your own Stripe account, and Stripe takes its fee there. Topsolves never holds it.</p>
-          <p><strong>{STATE[b.cards]}</strong></p>
+          <p className={b.cards === "READY" ? "notice" : "notice warn"}>{STATE[b.cards]}</p>
           {(b.cards === "NOT_CONNECTED" || b.cards === "NOT_READY") && <Form action={connectCards} button={b.cards === "NOT_CONNECTED" ? "Connect Stripe" : "Continue with Stripe"} />}
           {b.cards === "READY" && !b.cardsOn && <Form key="on" action={switchCards.bind(null, true)} button="Let students pay by card" />}
           {b.cardsOn && b.cards !== "UNAVAILABLE" && <><p>Students can pay by card.</p><Form key="off" action={switchCards.bind(null, false)} button="Stop card payments" quiet /></>}

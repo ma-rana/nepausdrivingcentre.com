@@ -1,6 +1,7 @@
 // Fields used on more than one screen.
 import type { Branch, InstructorDetail, StudentDetail, Vehicle } from "@lms/shared";
 import type { ReactNode } from "react";
+import { Badge, type Tone } from "./frame";
 import type { z } from "zod";
 
 export function Field(p: { label: string; name: string; value?: string | number | null; type?: string; optional?: boolean; hint?: string; max?: number }) {
@@ -78,6 +79,8 @@ export const CarFields = ({ c }: { c?: z.output<typeof Vehicle> }) => (
   </>
 );
 
+const STUDENT_TONE: Record<string, Tone> = { PENDING: "warn", ACTIVE: "good", ON_HOLD: "warn", PASSED: "good", LEFT: "plain" };
+export const StudentBadge = ({ status }: { status: string }) => <Badge tone={STUDENT_TONE[status] ?? "plain"}>{STATUS[status]}</Badge>;
 export const STATUS: Record<string, string> = { PENDING: "Waiting for approval", ACTIVE: "Active", ON_HOLD: "On hold", PASSED: "Passed", LEFT: "Left" };
 /** "2027-03-10" as "10 Mar 2027". It is a date, not a moment, so no time zone may move it. */
 export const showDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-AU", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });

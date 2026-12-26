@@ -2,7 +2,7 @@ import { BookingList } from "@lms/shared";
 import { getKept } from "../../lib/api";
 import { LessonLink } from "../../lib/parts";
 import { useMe } from "../../lib/session";
-import { Card, Loading, Screen, T, useLoad } from "../../lib/ui";
+import { Empty, Loading, Screen, T, useLoad } from "../../lib/ui";
 
 export default function Lessons() {
   const me = useMe();
@@ -14,7 +14,7 @@ export default function Lessons() {
     <Screen refresh={again}>
       {error && <T kind="bad">{error}</T>}
       <T kind="heading">Coming up</T>
-      {next.length === 0 && <Card><T>Nothing booked yet.</T></Card>}
+      {next.length === 0 && <Empty icon="calendar-outline" title="Nothing booked yet" />}
       {next.map((l) => <LessonLink key={l.id} lesson={l} who="instructor" />)}
       {before.length > 0 && <T kind="heading">Earlier and cancelled</T>}
       {before.map((l) => <LessonLink key={l.id} lesson={l} who="instructor" />)}

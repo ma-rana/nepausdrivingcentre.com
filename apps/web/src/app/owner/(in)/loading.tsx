@@ -1,1 +1,3 @@
-export default function Loading() { return <p className="soft" role="status">Loading…</p>; }
+export default function Loading() {
+  return <div className="skeleton" role="status"><span className="sr">Loading…</span><i /><i /><i /></div>;
+}

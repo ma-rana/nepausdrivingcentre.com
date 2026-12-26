@@ -1,5 +1,5 @@
 import { BranchList, SettingsView, type SettingName, type Settings } from "@lms/shared";
-import { get } from "../../../../lib/api";
+import { get, me } from "../../../../lib/api";
 import { Form } from "../../../../lib/forms";
 import { saveSettings } from "../../../../lib/office";
 
@@ -29,17 +29,19 @@ function Input({ name, value }: { name: SettingName; value: Settings[SettingName
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
-  const { items } = await get(BranchList, "/branches");
+  const [{ items }, { off }] = await Promise.all([get(BranchList, "/branches"), me()]);
   const asked = (await searchParams).branch, branch = items.find((b) => b.id === asked);
   const { values, own } = await get(SettingsView, `/settings${branch ? `?branchId=${branch.id}` : ""}`);
   return (
     <>
       <h1>Settings</h1>
-      <nav className="row" aria-label="Where the settings count">
+      <nav className="tabs" aria-label="Where the settings count">
         <a href="/settings" aria-current={branch ? undefined : "page"}>Whole school</a>
         {items.filter((b) => b.status === "ACTIVE").map((b) => <a key={b.id} href={`/settings?branch=${b.id}`} aria-current={b === branch ? "page" : undefined}>Only {b.name}</a>)}
       </nav>
       <p>{branch ? `These count for ${branch.name} only. A value you do not tick follows the whole school.` : "These count for every branch that has no value of its own."} Lessons that are already booked keep the cancellation rules they were booked with.</p>
+      {off.includes("LATE_FEE") && <p className="notice">Late fees are not part of your plan now, so a late change uses the session. Ask for them in the service portal.</p>}
+      {off.includes("BOOKING_APPROVAL") && <p className="notice">Booking approval is not part of your plan now, so lessons are booked at once.</p>}
       {/* A new key after each save shows the saved values, not the old ones. */}
       <Form key={`${branch?.id}:${JSON.stringify(values)}:${own.join()}`} action={saveSettings.bind(null, branch?.id ?? null)} button="Save settings">
         {GROUPS.map(([title, list]) => (

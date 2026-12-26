@@ -73,6 +73,8 @@ export const Me = z.object({
   email: z.string(),
   role: z.enum(["STUDENT", "INSTRUCTOR", "OWNER"]),
   school: z.object({ id: z.uuid(), name: z.string(), status: z.string() }),
+  /** Features that Topsolves switched off, so that a screen can hide them. The API refuses them anyway. */
+  off: z.array(z.string()).default([]),
 });
 export type Me = z.infer<typeof Me>;
 
@@ -80,6 +82,8 @@ export const PublicSchool = z.object({
   id: z.uuid(),
   name: z.string(),
   branches: z.array(z.object({ id: z.uuid(), name: z.string(), city: z.string() })),
+  /** The school works on its own domain, so its Topsolves address opens the service portal. */
+  ownDomain: z.boolean().default(false),
 });
 
 export const PageQuery = z.strictObject({

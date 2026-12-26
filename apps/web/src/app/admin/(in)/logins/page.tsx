@@ -13,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   return (
     <>
       <h1>Logins and security</h1>
-      <nav className="row"><a href="/logins" aria-current={type ? undefined : "page"}>All</a>{["LOGIN_FAILED", "TOO_MANY_ATTEMPTS", "EXPORT"].map((t) => <a key={t} href={`/logins?type=${t}`} aria-current={t === type ? "page" : undefined}>{WHAT[t]}</a>)}</nav><br />
+      <nav className="tabs"><a href="/logins" aria-current={type ? undefined : "page"}>All</a>{["LOGIN_FAILED", "TOO_MANY_ATTEMPTS", "EXPORT"].map((t) => <a key={t} href={`/logins?type=${t}`} aria-current={t === type ? "page" : undefined}>{WHAT[t]}</a>)}</nav>
       {items.length === 0 ? <p>Nothing here.</p> : <div className="card table"><table><thead><tr><th>When (Perth)</th><th>What</th><th>Account</th><th>From</th></tr></thead><tbody>{items.map((e) => (
         <tr key={e.id}><td>{new Date(e.at).toLocaleString("en-AU", { timeZone: "Australia/Perth", dateStyle: "medium", timeStyle: "short" })}</td>
           <td className={e.success ? undefined : "error"}>{WHAT[e.type] ?? e.type}{e.type === "EXPORT" && `: ${String(e.detail.what)}, ${String(e.detail.rows)} rows`}</td>

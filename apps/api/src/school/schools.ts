@@ -12,10 +12,10 @@ export class Schools {
   async find(locator: SchoolLocator) {
     const school = await this.db.platform.school.findFirst({
       where: "id" in locator ? { id: locator.id } : this.byHost(locator.host),
-      select: { id: true, name: true, status: true },
+      select: { id: true, name: true, status: true, ownDomain: true },
     });
     if (!school || school.status === "CLOSED") throw new AppError(404, "SCHOOL_NOT_FOUND", "School not found");
-    return school;
+    return { ...school, ownDomain: school.ownDomain !== null };
   }
 
   private byHost(hostHeader: string) {

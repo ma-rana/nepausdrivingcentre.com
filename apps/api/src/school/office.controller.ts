@@ -1,25 +1,21 @@
 import { Body, Controller, Get, HttpCode, Inject, Ip, Param, Post, Put, Query } from "@nestjs/common";
 import {
-  addDays, AnnouncementInput, AnnouncementList, branchToday, Dashboard, ExportFile, ExportQuery, MuteInput, MuteView, Ok, Report, ReportQuery, SchoolLocator, Sent, SupportAccessEnd, SupportAccessInput, SupportView, WebsiteBranch, WebsiteTeam, WebsiteView,
+  addDays, AnnouncementInput, AnnouncementList, branchToday, weekdayOf, Dashboard, ExportFile, ExportQuery, MuteInput, MuteView, Ok, Report, ReportQuery, SchoolLocator, Sent, SupportAccessEnd, SupportAccessInput, SupportView, WebsiteBranch, WebsiteTeam, WebsiteView,
 } from "@lms/shared";
 import { Allow, EvenPaused, LoggedIn, Public, Who, type Principal } from "../auth/access";
-import { Database, type Tx } from "../core/database";
+import { Database } from "../core/database";
 import { AppError, notFound, parse } from "../core/errors";
 import { RateLimit } from "../core/rate-limit";
 import { writeAudit, writeSecurityEvent } from "../core/records";
 import { Jobs } from "../jobs/jobs";
 import { actor, idFrom } from "../people/common";
 import { tell } from "../people/tell";
+import { requireFeature } from "./features";
 import { Reports } from "./reports";
 import { hoursOf, Sites, TEAM } from "../site/sites";
 import { Schools } from "./schools";
 
 const MUTE = "muteAnnouncements", mine = (userId: string) => `USER:${userId}`;
-/** A switch that Topsolves turned off hides the feature and keeps its data. Without a row it is on. */
-export async function requireFeature(tx: Tx, schoolId: string, name: "ANNOUNCEMENTS" | "DATA_EXPORT"): Promise<void> {
-  const row = await tx.schoolFeature.findFirst({ where: { schoolId, name } });
-  if (row && (!row.enabled || (row.endsAt && row.endsAt <= new Date()))) throw new AppError(403, "FEATURE_OFF", "This is not part of the school's plan");
-}
 
 @Controller()
 export class OfficeController {
@@ -37,7 +33,11 @@ export class OfficeController {
       const near = await this.reports.lessons(tx, schoolId, { from: addDays(day, -1), to: addDays(day, 1) }), month = await this.reports.lessons(tx, schoolId, { from, to: day }), money = await this.reports.money(tx, schoolId, { from, to: day });
       const count = (status: string) => month.filter((b) => b.status === status).length;
       const added = await tx.student.findMany({ where: { schoolId, createdAt: { gte: new Date(Date.parse(from) - 86_400_000) } }, include: { branch: true } });
+      const monday = addDays(day, 1 - weekdayOf(day)), first = addDays(monday, -49);
+      const done = (await this.reports.lessons(tx, schoolId, { from: first, to: day })).filter((b) => b.status === "COMPLETED").map((b) => branchToday(b.branch.timeZone, b.startsAt));
+      const weeks = Array.from({ length: 8 }, (_, n) => { const start = addDays(first, n * 7), end = addDays(start, 7); return { from: start, lessons: done.filter((d) => d >= start && d < end).length }; });
       return {
+        weeks,
         today: near.filter((b) => b.status !== "CANCELLED" && branchToday(b.branch.timeZone, b.startsAt) === branchToday(b.branch.timeZone))
           .map((b) => ({ id: b.id, startsAt: b.startsAt.toISOString(), timeZone: b.branch.timeZone, student: b.student.user.name, instructor: b.instructor.user.name, status: b.status })),
         month: { newStudents: added.filter((s) => branchToday(s.branch.timeZone, s.createdAt) >= from).length, revenueCents: money.reduce((sum, m) => sum + m.cents, 0), completed: count("COMPLETED"), cancelled: count("CANCELLED"), noShows: count("NO_SHOW") },

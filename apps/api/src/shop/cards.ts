@@ -14,6 +14,7 @@ import type { Env } from "../env";
 import type { Prisma } from "../generated/prisma/client";
 import { Jobs, type RefundJob } from "../jobs/jobs";
 import { tell, tellOwners } from "../people/tell";
+import { featuresOff, requireFeature } from "../school/features";
 import { Schools } from "../school/schools";
 import { issueInvoice } from "./invoices";
 
@@ -78,6 +79,7 @@ export class Cards {
   /** Stripe asks the owner for the business and bank details on its own pages. We never see them. */
   async connect(who: Principal): Promise<string> {
     const { schoolId } = who;
+    await this.db.inSchool(schoolId, (tx) => requireFeature(tx, schoolId, "CARD_PAYMENTS"));
     const school = await this.db.platform.school.findUniqueOrThrow({ where: { id: schoolId }, select: { name: true, stripeAccountId: true, subdomain: true, ownDomain: true } });
     let account = school.stripeAccountId;
     if (!account) {
@@ -97,7 +99,7 @@ export class Cards {
     return (await this.ask((s) => s.v2.core.accountLinks.create({ account: id, use_case: { type: "account_onboarding", account_onboarding: { refresh_url: back, return_url: back } } }))).url;
   }
   async isOn(tx: Tx, schoolId: string): Promise<boolean> {
-    if (!this.stripe) return false;
+    if (!this.stripe || (await featuresOff(tx, schoolId)).has("CARD_PAYMENTS")) return false;
     const [row, school] = [await tx.setting.findFirst({ where: { schoolId, scope: "SCHOOL", name: CARDS_ON } }), await tx.school.findUniqueOrThrow({ where: { id: schoolId } })];
     return row?.value === true && !!school.stripeAccountId && (school.status === "ACTIVE" || school.status === "PAYMENT_DUE");
   }
@@ -138,6 +140,7 @@ export class Cards {
     if (student.status === "LEFT") throw notNow();
     const product = await tx.product.findFirst({ where: { schoolId, id: productId, branchId, visible: true } });
     if (!product || (product.availableFrom && product.availableFrom > new Date())) throw new AppError(400, "PRODUCT_NOT_FOUND", "Choose an item this branch sells");
+    if (product.type !== "PACKAGE") await requireFeature(tx, schoolId, "SERVICES");
     if (product.priceCents !== priceCents) throw new AppError(409, "PRICE_CHANGED", "The price has changed. Please check it again.");
     const { type, name, minutes, expiryDays } = product, now = new Date();
     await tx.purchase.create({ data: {

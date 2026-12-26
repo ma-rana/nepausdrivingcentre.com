@@ -15,3 +15,4 @@ export * from "./progress";
 export * from "./payments";
 export * from "./office";
 export * from "./admin";
+export * from "./service";

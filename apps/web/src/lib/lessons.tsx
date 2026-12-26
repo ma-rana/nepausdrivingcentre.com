@@ -4,9 +4,12 @@ import { branchToday, formatAud, type Account, type BookingView, type Product } 
 import type { z } from "zod";
 import { Field, Select, showTime } from "./fields";
 import { Form } from "./forms";
+import { Badge, Empty, type Tone } from "./frame";
 import { adjustCredit, bookTest, payFee, sell, setOrder, waiveFee } from "./office";
 
 export const LESSON_STATUS: Record<string, string> = { HELD: "Waiting for your answer", CONFIRMED: "Booked", COMPLETED: "Done", CANCELLED: "Cancelled", NO_SHOW: "Did not come", RELEASED: "Not confirmed" };
+const TONE: Record<string, Tone> = { HELD: "warn", CONFIRMED: "good", COMPLETED: "plain", CANCELLED: "bad", NO_SHOW: "bad", RELEASED: "bad" };
+export const LessonBadge = ({ status }: { status: string }) => <Badge tone={TONE[status] ?? "plain"}>{LESSON_STATUS[status]}</Badge>;
 const ORDER: Record<string, string> = { NEW: "Not booked yet", BOOKED: "Booked", COMPLETED: "Done", CANCELLED: "Cancelled", REFUNDED: "Refunded" };
 const REASON: Record<string, string> = {
   PURCHASE: "Bought", BOOKING: "Lesson", BOOKING_RETURN: "Lesson given back", LOST_TIME: "Instructor was late", ADJUSTMENT: "Correction", TRANSFER: "Changed branch", REFUND: "Refund", EXPIRY: "Ended",
@@ -21,9 +24,9 @@ export function outcomeText(o: { kind: string; feeCents: number; returnCredit: b
   return "Free. The session goes back.";
 }
 
-export const Lessons = ({ items }: { items: BookingView[] }) => items.length === 0 ? <p>No lessons yet.</p> : (
+export const Lessons = ({ items }: { items: BookingView[] }) => items.length === 0 ? <Empty title="No lessons yet" /> : (
   <ul className="plain">{items.map((b) => (
-    <li key={b.id}><a href={`/bookings/${b.id}`}>{showTime(b.startsAt, b.timeZone)}</a> {b.type === "TEST" && "Driving test "}with {b.instructor.name}: {LESSON_STATUS[b.status]}</li>
+    <li key={b.id} className="between"><span><a href={`/bookings/${b.id}`}>{showTime(b.startsAt, b.timeZone)}</a><br /><span className="soft">{b.type === "TEST" && "Driving test "}with {b.instructor.name}</span></span><LessonBadge status={b.status} /></li>
   ))}</ul>
 );
 
@@ -41,7 +44,7 @@ export function AccountCards({ studentId, account: a, products }: { studentId: s
     <>
       <div className="cols">
         <section className="card"><h2>Credit</h2>
-          <p><strong>{hours(a.balanceMinutes)}</strong> left ({Math.floor(a.balanceMinutes / a.lessonMinutes)} lessons)</p>
+          <p className="big">{hours(a.balanceMinutes)}<small> left ({Math.floor(a.balanceMinutes / a.lessonMinutes)} lessons)</small></p>
           {a.packages.length > 0 && <ul className="plain">{a.packages.map((p, n) => (
             <li key={n}>{p.name}: {hours(p.minutes)}{p.expiresAt && `, until ${showTime(p.expiresAt, a.timeZone)}`}</li>
           ))}</ul>}
@@ -64,7 +67,6 @@ export function AccountCards({ studentId, account: a, products }: { studentId: s
           )}
         </section>
       </div>
-      <br />
       {a.lateFees.some((f) => f.state === "OPEN") && <section className="card"><h2>Late fees to pay</h2>
         {a.lateFees.filter((f) => f.state === "OPEN").map((f) => (
           <details key={f.id}><summary>{formatAud(f.amountCents)}</summary>

@@ -21,7 +21,7 @@ export interface Principal {
   scope: Scope;
 }
 
-type Rule = { kind: "public" } | { kind: "loggedIn" } | { kind: "admin" } | { kind: "allow"; permission: Permission };
+type Rule = { kind: "public" } | { kind: "loggedIn" } | { kind: "admin" } | { kind: "topsolves" } | { kind: "allow"; permission: Permission };
 export const RULE = "access-rule";
 export const Public = () => SetMetadata(RULE, { kind: "public" } satisfies Rule);
 export const LoggedIn = () => SetMetadata(RULE, { kind: "loggedIn" } satisfies Rule);
@@ -30,6 +30,8 @@ const EVEN_PAUSED = "even-paused";
 export const EvenPaused = () => SetMetadata(EVEN_PAUSED, true);
 /** The security portal. Its logins open nothing else, and no other login opens it. */
 export const AdminOnly = () => SetMetadata(RULE, { kind: "admin" } satisfies Rule);
+/** The service portal of Topsolves. It never opens the owner portal, and has no student, booking or money pages. */
+export const TopsolvesOnly = () => SetMetadata(RULE, { kind: "topsolves" } satisfies Rule);
 export const Allow = (permission: Permission) => SetMetadata(RULE, { kind: "allow", permission } satisfies Rule);
 
 export const Who = createParamDecorator((_: unknown, ctx: ExecutionContext): Principal => {
@@ -59,8 +61,8 @@ export class AccessGuard implements CanActivate {
 
     const req = ctx.switchToHttp().getRequest<Request & { principal?: Principal; admin?: AdminPrincipal }>();
     const token = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
-    if (rule.kind === "admin") {
-      const admin = token ? await this.admins.check(token) : null;
+    if (rule.kind === "admin" || rule.kind === "topsolves") {
+      const admin = token ? await this.admins.check(token, rule.kind === "admin" ? "ADMIN_PORTAL" : "TOPSOLVES_PORTAL") : null;
       if (!admin) throw notLoggedIn();
       req.admin = admin;
       return true;

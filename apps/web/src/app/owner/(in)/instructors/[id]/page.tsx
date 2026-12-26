@@ -44,12 +44,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <label><input type="checkbox" name="off" />Not working</label>
             </Form>
           </section>
-          <br />
           <section className="card"><h2>Time off</h2>
             <TimeOffList items={i.timeOff} />
             <details><summary>Add time off</summary><Form key={i.timeOff.length} action={addTimeOff.bind(null, i.id)} button="Add"><Period /></Form></details>
           </section>
-          <br />
           <section className="card"><h2>Suburbs</h2>
             <Form action={saveAreas.bind(null, i.id)} button="Save suburbs">
               <label>One on each line, with the postcode
@@ -58,7 +56,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </section>
         </div>
       </div>
-      <br />
       <section className="card"><h2>Cars</h2>
         {i.vehicles.length === 0 && <p>No car yet. Lessons can only be booked with a car.</p>}
         {i.vehicles.map((c) => (

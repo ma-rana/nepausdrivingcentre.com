@@ -24,6 +24,10 @@ describe("dashboard, reports and exports", () => {
     expect(r.instructors[0]).toMatchObject({ completed: 1, minutes: 60 });
     await sell(a.student2);
     expect((await report()).unused).toMatchObject([{ minutes: 600, valueCents: 50_000 }]);
+    const { weeks } = (await call("GET", "/dashboard")).body as { weeks: { from: string; lessons: number }[] };
+    expect(weeks).toHaveLength(8);
+    for (const [n, w] of weeks.entries()) { expect(new Date(w.from).getUTCDay()).toBe(1); if (n) expect(Date.parse(w.from) - Date.parse(weeks[n - 1]!.from)).toBe(7 * 86_400_000); }
+    expect(weeks.reduce((sum, w) => sum + w.lessons, 0)).toBe(1); // the lesson that was done, not the one that was missed
     expect((await call("GET", "/dashboard")).body.month).toMatchObject({ revenueCents: 90_000, newStudents: expect.any(Number) });
     expect(await report(`&branchId=${b.perth}`)).toMatchObject({ totalCents: 0, instructors: [], unused: [] });
     expect((await call("GET", `/reports?from=2024-01-01&to=${today()}`)).status).toBe(400);

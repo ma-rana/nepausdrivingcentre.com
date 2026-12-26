@@ -14,7 +14,7 @@ function Screens() {
   return (
     <>
     {role !== null && <PhoneMessages />}
-    <Stack screenOptions={{ headerStyle: { backgroundColor: c.card }, headerTintColor: c.ink, contentStyle: { backgroundColor: c.page }, headerBackButtonDisplayMode: "minimal" }}>
+    <Stack screenOptions={{ headerStyle: { backgroundColor: c.card }, headerTintColor: c.ink, headerShadowVisible: false, contentStyle: { backgroundColor: c.page }, headerBackButtonDisplayMode: "minimal" }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Protected guard={role === null} redirectTo={home}><Stack.Screen name="(auth)" options={{ headerShown: false }} /></Stack.Protected>
       <Stack.Protected guard={role === "STUDENT"} redirectTo={home}><Stack.Screen name="(student)" options={{ headerShown: false }} /><Stack.Screen name="payments" options={{ title: "Buy and payments" }} /></Stack.Protected>

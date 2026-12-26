@@ -12,6 +12,7 @@ import { writeAudit } from "../core/records";
 import type { Prisma } from "../generated/prisma/client";
 import { actor, idFrom, studentReach, toDate } from "../people/common";
 import { type Asked, checkers, latestRatings, mix, nextCard, nextSkill, publishedCards, showCard } from "./content";
+import { featuresOff, requireFeature } from "../school/features";
 import { Sketches } from "./sketches";
 
 type Finish = z.output<typeof FinishInput>;
@@ -27,7 +28,7 @@ export class ProgressController {
   async kit(@Who() who: Principal, @Param("id") param: string) {
     const { schoolId } = who;
     return LessonKit.parse(await this.db.inSchool(schoolId, async (tx) => {
-      const { studentId, branch } = await this.lesson(tx, who, param);
+      const { studentId, branch } = await this.lesson(tx, who, param), off = await featuresOff(tx, schoolId);
       const skills = await tx.skill.findMany({ where: { schoolId, active: true }, orderBy: [{ position: "asc" }, { id: "asc" }] });
       const ratings = await latestRatings(tx, schoolId, studentId), cards = await publishedCards(tx, schoolId, branch.state);
       const reads = new Set((await tx.lessonCardRead.findMany({ where: { schoolId, studentId } })).map((r) => r.cardId));
@@ -39,7 +40,7 @@ export class ProgressController {
       const names = await checkers(tx, schoolId, cards);
       return {
         skills: skills.map((s) => ({ ...s, rating: ratings.get(s.id)?.rating ?? null })), todaySkillId: await nextSkill(tx, schoolId, studentId), earlierSkillIds: [...ratings.keys()],
-        cards: cards.map((c) => showCard(c, names, reads.has(c.id))), questions: questions.map((q) => ({ ...q, answers: mix(q.answers as unknown as Asked["answers"]), last: last.get(q.id) ?? null })),
+        cards: off.has("LESSON_CARDS") ? [] : cards.map((c) => showCard(c, names, reads.has(c.id))), sketches: !off.has("SKETCH_PHOTOS"), questions: off.has("SESSION_QUIZ") ? [] : questions.map((q) => ({ ...q, answers: mix(q.answers as unknown as Asked["answers"]), last: last.get(q.id) ?? null })),
       };
     }));
   }
@@ -66,7 +67,8 @@ export class ProgressController {
       schoolId, bookingId: b.id, startedAt: started < now ? started : now, finishedAt: now, feedback: f.feedback || null, nextSkillId: f.nextSkillId,
       skillRatings: { createMany: { data: f.ratings.map((r) => ({ ...r })) } },
     } });
-    if (f.quiz) {
+    // Switched off during the lesson: the report is still saved, only without the quiz.
+    if (f.quiz && !(await featuresOff(tx, schoolId)).has("SESSION_QUIZ")) {
       // A question may have been changed or hidden during the lesson. It was asked, so it is kept as it is now.
       const found = await tx.question.findMany({ where: { schoolId, id: { in: f.quiz.questions.map((q) => q.id) }, states: { has: b.branch.state } } });
       if (found.length !== f.quiz.questions.length) throw new AppError(400, "QUESTION_NOT_FOUND", "One of the questions does not exist any more. Please open the lesson again.");
@@ -85,15 +87,15 @@ export class ProgressController {
   async report(@Who() who: Principal, @Param("id") param: string) {
     const { schoolId } = who;
     return ReportAnswer.parse(await this.db.inSchool(schoolId, async (tx) => {
-      const b = await this.lesson(tx, who, param);
+      const b = await this.lesson(tx, who, param), off = await featuresOff(tx, schoolId);
       if (!b.lessonReport) return { report: null };
       const r = await tx.lessonReport.findFirstOrThrow({ where: { schoolId, id: b.lessonReport.id }, include: {
         nextSkill: true, skillRatings: { include: { skill: true }, orderBy: { skill: { position: "asc" } } }, sessionQuiz: { include: { sessionQuizAnswers: { orderBy: { id: "asc" } } } },
       } });
-      const card = r.nextSkillId ? (await publishedCards(tx, schoolId, b.branch.state)).find((c) => c.skillId === r.nextSkillId) : null;
+      const card = r.nextSkillId && !off.has("LESSON_CARDS") ? (await publishedCards(tx, schoolId, b.branch.state)).find((c) => c.skillId === r.nextSkillId) : null;
       return { report: {
-        feedback: r.feedback, next: r.nextSkill?.name ?? null, nextCardId: card?.id ?? null, hasSketch: !!r.sketchKey, ratings: r.skillRatings.map((s) => ({ skill: s.skill.name, rating: s.rating })),
-        quiz: (r.sessionQuiz?.sessionQuizAnswers ?? []).map((a) => {
+        feedback: r.feedback, next: r.nextSkill?.name ?? null, nextCardId: card?.id ?? null, hasSketch: !!r.sketchKey && !off.has("SKETCH_PHOTOS"), sketches: !off.has("SKETCH_PHOTOS"), ratings: r.skillRatings.map((s) => ({ skill: s.skill.name, rating: s.rating })),
+        quiz: (off.has("SESSION_QUIZ") ? [] : r.sessionQuiz?.sessionQuizAnswers ?? []).map((a) => {
           const asked = a.asked as unknown as Asked, open = a.answer === null;
           return { id: a.questionId, text: asked.text, options: mix(asked.answers.map((o) => o.text)), answer: a.answer, right: open ? null : asked.answers.find((o) => o.correct)!.text, explanation: open ? null : asked.explanation };
         }),
@@ -106,6 +108,7 @@ export class ProgressController {
   async answer(@Who() who: Principal, @Param("id") param: string, @Body() body: unknown) {
     const { questionId, answer } = parse(QuizAnswerInput, body), { schoolId } = who;
     await this.db.inSchool(schoolId, async (tx) => {
+      await requireFeature(tx, schoolId, "SESSION_QUIZ");
       const b = await this.lesson(tx, who, param);
       const row = await tx.sessionQuizAnswer.findFirst({ where: { schoolId, questionId, quiz: { skippedAt: { not: null }, report: { bookingId: b.id } } } });
       if (!row) throw notFound();
@@ -120,7 +123,7 @@ export class ProgressController {
   @Allow("progress.write") @Put("bookings/:id/sketch")
   async addSketch(@Who() who: Principal, @Param("id") param: string, @Req() req: Request) {
     const { schoolId } = who;
-    const { lessonReport: report, id } = await this.db.inSchool(schoolId, (tx) => this.lesson(tx, who, param));
+    const { lessonReport: report, id } = await this.db.inSchool(schoolId, async (tx) => { const b = await this.lesson(tx, who, param); await requireFeature(tx, schoolId, "SKETCH_PHOTOS"); return b; });
     if (!report) throw new AppError(409, "FINISH_FIRST", "Finish the lesson first");
     if (!req.is("image/jpeg")) throw new AppError(400, "NOT_A_PHOTO", "Please choose a JPEG photo");
     const key = await this.sketches.save(schoolId, await this.sketches.receive(req));
@@ -138,7 +141,7 @@ export class ProgressController {
   }
   @Allow("bookings.view") @Get("bookings/:id/sketch")
   async sketch(@Who() who: Principal, @Param("id") param: string) {
-    const { lessonReport } = await this.db.inSchool(who.schoolId, (tx) => this.lesson(tx, who, param));
+    const { lessonReport } = await this.db.inSchool(who.schoolId, async (tx) => { const b = await this.lesson(tx, who, param); await requireFeature(tx, who.schoolId, "SKETCH_PHOTOS"); return b; });
     if (!lessonReport?.sketchKey) throw notFound();
     const file = await this.sketches.read(who.schoolId, lessonReport.sketchKey).catch(() => { throw notFound(); });
     return SketchView.parse({ jpeg: file.toString("base64") });

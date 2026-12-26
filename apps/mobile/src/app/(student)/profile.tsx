@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, get } from "../../lib/api";
 import { MessagesCard } from "../../lib/notifications";
 import { useMe, useSession } from "../../lib/session";
-import { Button, Card, Input, Loading, Screen, T, useAction, useLoad } from "../../lib/ui";
+import { Button, Card, Input, Links, Loading, Screen, T, useAction, useLoad } from "../../lib/ui";
 
 const EMPTY = { label: "Home", street: "", suburb: "", postcode: "" };
 export default function Profile() {
@@ -28,11 +28,8 @@ export default function Profile() {
         <Button label="Add address" disabled={!f.label || !f.street || !f.suburb || !f.postcode}
           onPress={() => run(async () => { await api(Created, "POST", `/students/${me.recordId}/addresses`, f); setF(EMPTY); await again(); })} />
       </Card>
-      <Button quiet label="School policies" onPress={() => router.push("/policies")} />
       <MessagesCard student />
-      <Button quiet label="Delete my account" onPress={() => router.push("/delete-account")} />
-      <Button quiet label="Log out" onPress={() => logout()} />
-      <Button quiet label="Log out on all phones" onPress={() => run(() => logout(true))} />
+      <Links items={[{ icon: "document-text-outline", label: "School policies", onPress: () => router.push("/policies") }, { icon: "log-out-outline", label: "Log out", onPress: () => logout() }, { icon: "phone-portrait-outline", label: "Log out on all phones", onPress: () => run(() => logout(true)) }, { icon: "trash-outline", label: "Delete my account", bad: true, onPress: () => router.push("/delete-account") }]} />
     </Screen>
   );
 }

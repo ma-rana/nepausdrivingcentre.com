@@ -7,8 +7,8 @@ import { outcomeText } from "../../lib/outcome";
 import { Report } from "../../lib/report";
 import { useMe } from "../../lib/session";
 import { findKeptLesson } from "../../lib/store";
-import { showTime, showWhen, STATUS } from "../../lib/show";
-import { Button, Card, Input, Loading, Screen, T, useAction, useLoad } from "../../lib/ui";
+import { showTime, showWhen, STATUS, TONE } from "../../lib/show";
+import { Badge, Button, Card, Input, Loading, Screen, T, useAction, useLoad } from "../../lib/ui";
 
 /** Without a connection: the lesson from a list that was kept, when it was never opened by itself. */
 async function fromLists(id: string, error: unknown) {
@@ -43,11 +43,11 @@ export default function Lesson() {
   return (
     <Screen refresh={again}>
       <T kind="title">{showWhen(l)}</T>
-      <Card title={STATUS[l.status]}>
+      <Card><Badge tone={TONE[l.status]}>{STATUS[l.status]}</Badge>
         <T>{l.type === "TEST" ? "Driving test" : "Lesson"} until {showTime(l.endsAt, l.timeZone)}, {l.branch} time</T>
         <T>{student ? `With ${l.instructor.name}` : l.student.name}, {l.car}</T>
         {l.pickup && <T>Pick up: {l.pickup}</T>}
-        {!student && l.pickup && <Button quiet label="Open the map" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.pickup!)}`)} />}
+        {!student && l.pickup && <Button quiet label="Open the map" icon="map-outline" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.pickup!)}`)} />}
         {(l.status === "CANCELLED" || (l.status === "RELEASED" && l.cancelReason)) && <T kind="soft">Cancelled by the {l.cancelledBy === "STUDENT" ? "student" : "school"}{l.cancelReason ? `: ${l.cancelReason}` : ""}</T>}
       </Card>
       {problem}
@@ -57,7 +57,7 @@ export default function Lesson() {
       </Card>}
       {outcome && <Card title="Change this lesson">
         <T>{student ? outcomeText(outcome) : "A change by you is always free for the student."}</T>
-        <Button label="Move it" onPress={() => router.push(`/lesson/move?id=${l.id}`)} />
+        <Button label="Move it" icon="swap-horizontal-outline" onPress={() => router.push(`/lesson/move?id=${l.id}`)} />
         {asking ? (
           <>
             {!student && <Input label="Reason" value={reason} onChangeText={setReason} maxLength={300} />}

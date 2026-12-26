@@ -7,6 +7,9 @@ const name = (n: string) => (production ? `__Host-${n}` : n);
 export const ACCESS = name("access");
 export const REFRESH = name("refresh");
 export const CHALLENGE = name("challenge");
+/** Topsolves' own login. It is at the same address as the owner's, so it has its own cookies. */
+export const TEAM = name("team");
+export const TEAM_CHALLENGE = name("team-challenge");
 /** This computer needs no code for 30 days. Kept at log out; the API decides if it still counts. */
 export const TRUSTED = name("trusted");
 

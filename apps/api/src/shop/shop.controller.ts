@@ -11,6 +11,7 @@ import { AppError, notFound, parse } from "../core/errors";
 import { writeAudit } from "../core/records";
 import { actor, changed, idFrom, studentReach, toDate } from "../people/common";
 import { Cards, settle } from "./cards";
+import { featuresOff, requireFeature } from "../school/features";
 import { loadSettings } from "../school/settings";
 
 const ok = { ok: true } as const;
@@ -26,7 +27,7 @@ export class ShopController {
     const items = await this.db.inSchool(schoolId, async (tx) => {
       const student = who.role === "STUDENT" ? await tx.student.findFirstOrThrow({ where: { schoolId, userId: who.userId } }) : null;
       return tx.product.findMany({
-        where: student ? { schoolId, branchId: student.branchId, visible: true, OR: [{ availableFrom: null }, { availableFrom: { lte: new Date() } }] } : { schoolId },
+        where: student ? { schoolId, branchId: student.branchId, visible: true, ...((await featuresOff(tx, schoolId)).has("SERVICES") ? { type: "PACKAGE" as const } : {}), OR: [{ availableFrom: null }, { availableFrom: { lte: new Date() } }] } : { schoolId },
         orderBy: [{ type: "asc" }, { position: "asc" }, { id: "asc" }],
       });
     });
@@ -38,6 +39,7 @@ export class ShopController {
     const input = parse(ProductCreate, body), { schoolId } = who;
     return Created.parse(await this.db.inSchool(schoolId, async (tx) => {
       if (!(await tx.branch.findFirst({ where: { schoolId, id: input.branchId, status: "ACTIVE" } }))) throw new AppError(400, "BRANCH_NOT_FOUND", "Choose an open branch");
+      if (input.type !== "PACKAGE") await requireFeature(tx, schoolId, "SERVICES");
       const product = await tx.product.create({ data: { ...input, schoolId } });
       await writeAudit(tx, { schoolId, actor: actor(who), action: "product.added", recordType: "product", recordId: product.id, after: { ...input } });
       return product;
@@ -76,6 +78,7 @@ export class ShopController {
       if (student.status === "LEFT") throw new AppError(409, "STUDENT_NOT_ACTIVE", "This student has left the school");
       const product = await tx.product.findFirst({ where: { schoolId, id: input.productId, branchId: student.branchId, visible: true } });
       if (!product || (product.availableFrom && product.availableFrom > new Date())) throw new AppError(400, "PRODUCT_NOT_FOUND", "Choose an item this branch sells");
+      if (product.type !== "PACKAGE") await requireFeature(tx, schoolId, "SERVICES");
       if (product.priceCents !== input.priceCents) throw new AppError(409, "PRICE_CHANGED", "The price has changed. Please check it again.");
       const paidAt = this.paidOn(input.paidOn, student.branch.timeZone);
       const { type, name, priceCents, minutes, expiryDays } = product;

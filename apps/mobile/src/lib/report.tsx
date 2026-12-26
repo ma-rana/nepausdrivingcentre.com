@@ -34,7 +34,7 @@ export function Report({ id, report: r, student, again }: { id: string; report: 
         {student && r.nextCardId && <Button quiet label="Read the card for next time" onPress={() => router.push(`/card/${r.nextCardId}`)} />}
         {r.hasSketch && !photo && <Button quiet label="See the sketch" onPress={show} />}
         {photo && <Image source={{ uri: `data:image/jpeg;base64,${photo}` }} accessibilityLabel="Sketch from the lesson" resizeMode="contain" style={{ width: "100%", height: 320 }} />}
-        {!student && <><Button quiet label="Take a photo of the sketch" onPress={() => add(true)} /><Button quiet label="Choose a photo" onPress={() => add(false)} /></>}
+        {!student && r.sketches && <><Button quiet label="Take a photo of the sketch" onPress={() => add(true)} /><Button quiet label="Choose a photo" onPress={() => add(false)} /></>}
         {problem}
       </Card>
       {r.quiz.length > 0 && <Card title="Quick quiz">

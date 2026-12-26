@@ -202,3 +202,8 @@ export const saveSettings = async (branchId: string | null, _: FormState, f: F) 
   return send("PUT", "/settings", { branchId, values });
 };
 export const publishPolicy = async (_: FormState, f: F) => send("POST", "/policies", { ...texts(f, "type", "body"), branchId: orNull(f, "branchId") });
+
+// --- The service portal ---
+export const askTopsolves = async (feature: string | null, _: FormState, f: F) => send("POST", "/service/requests", { feature, message: text(f, "message") });
+export const allowHelp = async (_: FormState, f: F) => send("POST", "/service/help", { reason: text(f, "reason") });
+export const stopHelp = async () => send("POST", "/service/help/end", {});

@@ -11,6 +11,7 @@ import { Mailer } from "./jobs/mailer";
 import { Push } from "./jobs/push";
 import { Sites } from "./site/sites";
 import { Alerts } from "./admin/alerts";
+import { ServiceNews } from "./service/service-news";
 import { Cards } from "./shop/cards";
 import { ExpiryWarnings } from "./people/expiry";
 
@@ -47,7 +48,10 @@ await boss.work("compare", () => app.get(Cards).compare());
 await boss.schedule("sites", "*/5 * * * *");
 await boss.work("sites", () => app.get(Sites).run());
 await boss.schedule("alerts", "*/10 * * * *");
-await boss.work("alerts", () => app.get(Alerts).run());
+await boss.work("alerts", async () => {
+  await app.get(Alerts).run();
+  await app.get(ServiceNews).run();
+});
 await boss.schedule("expiry", "0 22 * * *"); // early morning in both cities
 await boss.work("expiry", () => app.get(ExpiryWarnings).run());
 await boss.schedule("holds", "* * * * *");

@@ -1,20 +1,28 @@
 import { addDays, Availability, branchToday, Created, policyText, type BookingView, type StudentDetail } from "@lms/shared";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { api, get, Refused } from "./api";
 import { connectPhone } from "./push";
-import { showDate, showTime, showWhen, STATUS } from "./show";
-import { Button, Card, Choice, Input, Loading, Row, T, useAction, useLoad } from "./ui";
+import { showDate, showTime, showWhen, STATUS, TONE } from "./show";
+import { Badge, Button, Card, Choice, Empty, Icon, Input, Loading, Row, T, useAction, useColours, useLoad } from "./ui";
 
 export function LessonLink({ lesson: l, who }: { lesson: BookingView; who: "student" | "instructor" }) {
+  const c = useColours(), [weekday, day, month] = showDate(l.date).replace(",", "").split(" ");
   return (
-    <Pressable accessibilityRole="link" onPress={() => router.push(`/lesson/${l.id}`)}>
-      <Card>
-        <T kind="strong">{showWhen(l)}</T>
-        <T>{l.type === "TEST" ? "Driving test, " : ""}{l[who].name}{l.status === "CONFIRMED" ? "" : `, ${STATUS[l.status].toLowerCase()}`}</T>
-        {who === "student" && l.pickup && <T kind="soft">{l.pickup}</T>}
-      </Card>
+    <Pressable accessibilityRole="link" onPress={() => router.push(`/lesson/${l.id}`)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+      accessibilityLabel={`${showWhen(l)}, ${l.type === "TEST" ? "driving test, " : ""}${l[who].name}, ${STATUS[l.status]}`}>
+      <View style={{ flexDirection: "row", gap: 14, alignItems: "center", padding: 14, borderRadius: 18, borderWidth: 1, borderColor: c.line, backgroundColor: c.card }}>
+        <View style={{ width: 58, borderRadius: 14, paddingVertical: 8, alignItems: "center", backgroundColor: c.tint }}>
+          <Text style={{ fontSize: 13, color: c.soft }}>{weekday}</Text><Text style={{ fontSize: 21, fontWeight: "700", color: c.main }}>{day}</Text><Text style={{ fontSize: 13, color: c.soft }}>{month}</Text>
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <T kind="strong">{showTime(l.startsAt, l.timeZone)}</T><T>{l.type === "TEST" ? "Driving test, " : ""}{l[who].name}</T>
+          {who === "student" && l.pickup && <T kind="soft">{l.pickup}</T>}
+          <Badge tone={TONE[l.status]}>{STATUS[l.status]}</Badge>
+        </View>
+        <Icon name="chevron-forward" size={18} color={c.soft} />
+      </View>
     </Pressable>
   );
 }
@@ -62,7 +70,7 @@ export function PickTime({ student, moving, note, needsReason, body }: {
       {error && <T kind="bad">{error}</T>}
       {problem}
       {other.length > 0 && <Choice label="Next free times" value={time} onChange={pickNext} options={other.map((t) => ({ value: t, label: label(t) }))} />}
-      {data.days.every((d) => d.times.length === 0) && <Card><T>No free times in this week. Try a later one.</T></Card>}
+      {data.days.every((d) => d.times.length === 0) && <Empty icon="calendar-outline" title="No free times in this week"><T kind="soft">Try a later one.</T></Empty>}
       {data.days.filter((d) => d.times.length).map((d) => (
         <Card key={d.date} title={showDate(d.date)}>
           <Choice value={time} onChange={(t) => { setError(null); setTime(t); }} options={d.times.map((t) => ({ value: t, label: showTime(t, zone) }))} />

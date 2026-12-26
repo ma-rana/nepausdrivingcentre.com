@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
           {r.unused.length === 0 ? <p>None.</p> : <><p><strong>{hours(r.unused.reduce((s, u) => s + u.minutes, 0))}</strong>, worth {formatAud(r.unused.reduce((s, u) => s + u.valueCents, 0))}</p><ul className="plain">{r.unused.slice(0, 20).map((u) => <li key={u.studentId}><a href={`/students/${u.studentId}`}>{u.student}</a>: {hours(u.minutes)}</li>)}</ul></>}<File what="UNUSED_CREDIT" /></section>
         <section className="card"><h2>Did not come</h2>
           {r.noShows.length === 0 ? <p>Nobody in this period.</p> : <ul className="plain">{r.noShows.map((n) => <li key={n.bookingId}><a href={`/bookings/${n.bookingId}`}>{showTime(n.startsAt, n.timeZone)}</a>: {n.student}, with {n.instructor}</li>)}</ul>}</section>
-      </div><br />
+      </div>
       <section className="card"><h2>Download records</h2><p>These files hold personal details. Keep them safe, and delete them when you are done. Each download is recorded.</p>
         <div className="row"><File what="STUDENTS" name="All students" /><File what="BOOKINGS" name="Lessons in this period" /><File what="PAYMENTS" name="Payments in this period" /></div></section>
     </>

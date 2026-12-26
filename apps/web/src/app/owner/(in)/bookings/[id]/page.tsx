@@ -1,8 +1,9 @@
 import { BookingView, ChangeOutcomeView } from "@lms/shared";
 import { get } from "../../../../../lib/api";
 import { Field, showTime } from "../../../../../lib/fields";
+import { Head } from "../../../../../lib/frame";
 import { Form } from "../../../../../lib/forms";
-import { LESSON_STATUS, outcomeText } from "../../../../../lib/lessons";
+import { LessonBadge, outcomeText } from "../../../../../lib/lessons";
 import { approveLesson, cancelLesson, lessonDone, lessonNoShow } from "../../../../../lib/office";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
@@ -13,8 +14,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const move = (by: string) => `/students/${b.student.id}/book?moving=${b.id}&by=${by}`;
   return (
     <>
-      <h1>{lesson ? "Lesson" : "Driving test"}: {showTime(b.startsAt, b.timeZone)}</h1>
-      <section className="card"><h2>{LESSON_STATUS[b.status]}</h2>
+      <Head title={`${lesson ? "Lesson" : "Driving test"}: ${showTime(b.startsAt, b.timeZone)}`}><LessonBadge status={b.status} /></Head>
+      <section className="card"><h2>Details</h2>
         <p><a href={`/students/${b.student.id}`}>{b.student.name}</a> with <a href={`/instructors/${b.instructor.id}`}>{b.instructor.name}</a> in the {b.car}</p>
         <p>{showTime(b.startsAt, b.timeZone)} to {showTime(b.endsAt, b.timeZone)}, {b.branch} time</p>
         <p>Pick up: {b.pickup ?? "agreed another way"}</p>
@@ -32,7 +33,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </section>
         <section className="card"><h2>The student did not come</h2><p>The session stays used.</p><Form action={lessonNoShow.bind(null, b.id)} button="Did not come" quiet /></section>
       </div>}
-      {late && <><br /><div className="cols">
+      {late && <><div className="cols">
         <section className="card"><h2>The student asks for a change</h2>
           <p className="notice">{outcomeText(late)}</p>
           {!started && <p><a className="button" href={move("STUDENT")}>Move it</a></p>}

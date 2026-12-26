@@ -33,6 +33,8 @@ for f in "$FILE" "$PHOTOS"; do
     [ "${BACKUP_DAY:-$(date -u +%d)}" != 01 ] || b2 "$f" monthly
   elif [ -n "${BACKUP_UPLOAD:-}" ]; then ${BACKUP_UPLOAD//\{\}/$f}; else echo "Not uploaded: no storage in ops/backup.env" >&2; fi
 done
+# The service portal shows when the last good backup was. A problem with this note must not spoil the backup.
+[ -n "${BACKUP_DUMP:-}" ] || runuser -u postgres -- psql -Xq lms -c "INSERT INTO webhook_events (id, provider, event_id) VALUES (gen_random_uuid(), 'backup', '$(basename "$FILE")')" || echo "The time of this backup was not noted" >&2
 # Two days stay here. The storage keeps 14 daily and 6 monthly copies by its own rules.
 find "$DIR" -name 'lms-*.gpg' -mtime +2 -delete
 [ -z "${BACKUP_PING:-}" ] || curl -fsS -m 10 "$BACKUP_PING" > /dev/null # tells the outside service that it worked

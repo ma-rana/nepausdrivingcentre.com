@@ -48,6 +48,7 @@ export function pickQuiz(all: readonly Quizzable[], today: string, earlier: read
 // --- One lesson ---
 /** Everything the instructor needs, loaded before driving, so that the end of the lesson works without a signal. */
 export const LessonKit = z.object({
+  sketches: z.boolean().default(true), // the school may save photos of drawings
   skills: z.array(z.object({ id: z.uuid(), name: z.string(), rating: rating.nullable() })), todaySkillId: z.uuid().nullable(), earlierSkillIds: z.array(z.uuid()),
   cards: z.array(CardView), questions: z.array(z.object({ id: z.uuid(), skillId: z.uuid(), text: z.string(), answers: Answers, explanation: z.string(), last: z.enum(["RIGHT", "WRONG"]).nullable() })),
 });
@@ -62,7 +63,7 @@ export const FinishInput = z.strictObject({
   .refine((f) => !f.quiz || (new Set(f.quiz.questions.map((q) => q.id)).size === f.quiz.questions.length && f.quiz.questions.every((q) => (q.answer === null) === f.quiz!.skipped)), { message: "Answer every question, or skip the quiz", path: ["quiz"] });
 
 export const ReportView = z.object({
-  feedback: z.string().nullable(), next: z.string().nullable(), nextCardId: z.uuid().nullable(), hasSketch: z.boolean(),
+  feedback: z.string().nullable(), next: z.string().nullable(), nextCardId: z.uuid().nullable(), hasSketch: z.boolean(), sketches: z.boolean().default(true),
   ratings: z.array(z.object({ skill: z.string(), rating })),
   /** `right` and `explanation` stay hidden until the question is answered. */
   quiz: z.array(z.object({ id: z.uuid(), text: z.string(), options: z.array(z.string()), answer: z.string().nullable(), right: z.string().nullable(), explanation: z.string().nullable() })),

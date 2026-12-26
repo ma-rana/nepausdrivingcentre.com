@@ -7,7 +7,8 @@ import { writeAudit } from "../core/records";
 import type { Prisma } from "../generated/prisma/client";
 import { actor } from "../people/common";
 import { currentPolicies } from "./policies";
-import { loadSettings } from "./settings";
+import { requireFeature } from "./features";
+import { savedSettings } from "./settings";
 
 @Controller()
 export class SettingsController {
@@ -17,7 +18,7 @@ export class SettingsController {
   async settings(@Who() { schoolId }: Principal, @Query() query: unknown) {
     const scope = parse(SettingsQuery, query).branchId ?? "SCHOOL";
     return SettingsView.parse(await this.db.inSchool(schoolId, async (tx) => ({
-      values: await loadSettings(tx, schoolId, scope),
+      values: await savedSettings(tx, schoolId, scope),
       own: (await tx.setting.findMany({ where: { schoolId, scope, name: { in: Object.keys(SETTINGS) } } })).map((s) => s.name),
     })));
   }
@@ -43,7 +44,9 @@ export class SettingsController {
         if (value === null) await tx.setting.deleteMany({ where: { schoolId, scope, name } });
         else await tx.setting.upsert({ where: { schoolId_scope_name: { schoolId, scope, name } }, create: { schoolId, scope, name, value }, update: { value } });
       }
-      const now = await loadSettings(tx, schoolId, scope);
+      if (after.lateChoice === "CHARGE_FEE") await requireFeature(tx, schoolId, "LATE_FEE");
+      if (after.approveBookings === true) await requireFeature(tx, schoolId, "BOOKING_APPROVAL");
+      const now = await savedSettings(tx, schoolId, scope);
       if (now.lateChoice === "CHARGE_FEE" && !now.lateFeeCents) throw new AppError(400, "FEE_MISSING", "Write the late fee");
       if (now.lastReminderHours && now.firstReminderHours && now.lastReminderHours >= now.firstReminderHours) throw new AppError(400, "REMINDER_ORDER", "The first reminder must come before the last one");
       if (Object.keys(after).length) await writeAudit(tx, { schoolId, actor: actor(who), action: "settings.changed", recordType: branchId ? "branch" : "school", recordId: branchId ?? schoolId, before, after });

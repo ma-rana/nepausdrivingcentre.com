@@ -1,11 +1,12 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from "@nestjs/common";
 import { ActiveChange, Branch, BranchCreate, BranchInput, BranchList, branchToday, Created, daysBetween, LearnerRuleInput, LearnerRuleList, Ok, Overview, STATE_TIME_ZONES } from "@lms/shared";
 import { Allow, Who, type Principal } from "../auth/access";
-import { Database } from "../core/database";
+import { Database, type Tx } from "../core/database";
 import { AppError, notFound, parse } from "../core/errors";
 import { writeAudit } from "../core/records";
 import { actor, changed, day, idFrom, requireRoom, toDate, usage } from "./common";
 import { expiring } from "./expiry";
+import { requireFeature } from "../school/features";
 
 @Controller()
 export class BranchesController {
@@ -36,6 +37,7 @@ export class BranchesController {
     const { schoolId } = who;
     return Created.parse(await this.db.inSchool(schoolId, async (tx) => {
       await requireRoom(tx, schoolId, "BRANCHES");
+      await this.second(tx, schoolId);
       const branch = await tx.branch.create({ data: { ...input, schoolId, timeZone: STATE_TIME_ZONES[input.state] } });
       if (copyFrom) {
         const source = await tx.branch.findFirst({ where: { schoolId, id: copyFrom } });
@@ -104,12 +106,19 @@ export class BranchesController {
       const before = await tx.branch.findFirst({ where: { schoolId, id } });
       if (!before) throw notFound();
       if (before.status === status) return before;
-      if (active) await requireRoom(tx, schoolId, "BRANCHES");
-      else if (await tx.student.count({ where: { schoolId, branchId: id, status: { in: ["PENDING", "ACTIVE", "ON_HOLD"] } } })) {
+      if (active) {
+        await requireRoom(tx, schoolId, "BRANCHES");
+        await this.second(tx, schoolId);
+      } else if (await tx.student.count({ where: { schoolId, branchId: id, status: { in: ["PENDING", "ACTIVE", "ON_HOLD"] } } })) {
         throw new AppError(409, "BRANCH_HAS_STUDENTS", "Move this branch's current students first");
       }
       await writeAudit(tx, { schoolId, actor: actor(who), action: "branch.status", recordType: "branch", recordId: id, before: { status: before.status }, after: { status } });
       return tx.branch.update({ where: { schoolId_id: { schoolId, id } }, data: { status } });
     }));
+  }
+
+  /** The first branch is always possible. */
+  private async second(tx: Tx, schoolId: string) {
+    if (await tx.branch.count({ where: { schoolId, status: "ACTIVE" } })) await requireFeature(tx, schoolId, "MULTI_BRANCH");
   }
 }

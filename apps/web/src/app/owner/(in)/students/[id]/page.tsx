@@ -1,7 +1,8 @@
 import { Account, BookingList, BranchList, InstructorList, PaymentList, ProductList, Progress, STUDENT_TRANSITIONS, StudentDetail, type StudentStatus } from "@lms/shared";
 import { get } from "../../../../../lib/api";
 import { AccountCards, Lessons } from "../../../../../lib/lessons";
-import { Field, Select, showDate, STATUS, StudentFields } from "../../../../../lib/fields";
+import { Field, Select, showDate, StudentBadge, StudentFields } from "../../../../../lib/fields";
+import { Head } from "../../../../../lib/frame";
 import { ProgressCard } from "../../../../../lib/progress";
 import { PaymentsCard } from "../../../../../lib/payments";
 import { Form } from "../../../../../lib/forms";
@@ -18,15 +19,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   ]);
   return (
     <>
-      <h1>{s.name}</h1>
-      <p>{STATUS[s.status]} · {s.branch.name} · <a href={`mailto:${s.email}`}>{s.email}</a></p>
-      <section className="card"><div className="row"><h2>Lessons</h2><a className="button" href={`/students/${s.id}/book`}>Book a lesson</a></div>
+      <Head title={s.name} about={<>{s.branch.name} · <a href={`mailto:${s.email}`}>{s.email}</a></>}><StudentBadge status={s.status} /><a className="button" href={`/students/${s.id}/book`}>Book a lesson</a></Head>
+      <section className="card"><h2>Lessons</h2>
         <Lessons items={lessons.items} />
       </section>
       <ProgressCard progress={progress} />
       <AccountCards studentId={s.id} account={account} products={products.items.filter((p) => p.branchId === s.branch.id && p.visible)} />
       <PaymentsCard studentId={s.id} items={payments.items} />
-      <br />
       <div className="cols">
         <section className="card"><h2>Status</h2>
           {s.status === "PENDING" && !s.licenceCheckedAt && <p>Check the learner licence, then approve.</p>}

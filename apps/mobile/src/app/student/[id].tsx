@@ -5,7 +5,7 @@ import { Linking } from "react-native";
 import { api, get } from "../../lib/api";
 import { LessonLink, PickTime } from "../../lib/parts";
 import { showDate } from "../../lib/show";
-import { Button, Card, Input, Loading, Screen, T, useAction, useLoad } from "../../lib/ui";
+import { Button, Card, Empty, Input, Links, Loading, Screen, T, useAction, useLoad } from "../../lib/ui";
 
 export default function Student() {
   const { id } = useLocalSearchParams<{ id: string }>(), { run, problem } = useAction(), [ends, setEnds] = useState(""), [booking, setBooking] = useState(false);
@@ -18,8 +18,7 @@ export default function Student() {
   return (
     <Screen refresh={again}>
       <T kind="title">{s.name}</T>
-      {s.phone && <Button quiet label={`Call ${s.phone}`} onPress={() => Linking.openURL(`tel:${s.phone!.replace(/[^\d+]/g, "")}`)} />}
-      <Button quiet label="Driving progress" onPress={() => router.push(`/progress/${id}`)} />
+      <Links items={[s.phone ? { icon: "call-outline", label: `Call ${s.phone}`, onPress: () => Linking.openURL(`tel:${s.phone!.replace(/[^\d+]/g, "")}`) } : false, { icon: "trending-up-outline", label: "Driving progress", onPress: () => router.push(`/progress/${id}`) }]} />
       <Card title="Learner licence">
         <T>{s.licenceExpiresOn ? `Checked. It ends on ${showDate(s.licenceExpiresOn)} ${s.licenceExpiresOn.slice(0, 4)}.` : "Not checked yet."}</T>
         <T kind="soft">Look at the licence. Do not write down its number or take a photo.</T>
@@ -27,9 +26,9 @@ export default function Student() {
         {problem}
         <Button label="I have seen the licence" disabled={!ends} onPress={() => run(async () => { await api(Ok, "POST", `/students/${id}/licence-check`, { expiresOn: ends }); setEnds(""); await again(); })} />
       </Card>
-      {booking ? <PickTime student={s} needsReason /> : s.status === "ACTIVE" && <Button label="Book a lesson" onPress={() => setBooking(true)} />}
+      {booking ? <PickTime student={s} needsReason /> : s.status === "ACTIVE" && <Button label="Book a lesson" icon="add-circle-outline" onPress={() => setBooking(true)} />}
       <T kind="heading">Lessons with you</T>
-      {lessons.length === 0 && <Card><T>None yet.</T></Card>}
+      {lessons.length === 0 && <Empty icon="calendar-outline" title="None yet" />}
       {lessons.map((l) => <LessonLink key={l.id} lesson={l} who="student" />)}
     </Screen>
   );

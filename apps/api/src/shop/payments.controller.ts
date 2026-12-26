@@ -13,6 +13,7 @@ import { Jobs } from "../jobs/jobs";
 import { actor, day, idFrom, studentReach, toDate } from "../people/common";
 import { Cards, CARDS_ON } from "./cards";
 import { invoicePdf, issueInvoice, statementPdf, type Seller } from "./invoices";
+import { requireFeature } from "../school/features";
 
 const LINK_MS = 5 * 60_000;
 
@@ -56,6 +57,7 @@ export class PaymentsController {
     const { on } = parse(CardsSwitch, body), { schoolId } = who;
     if (on && (await this.cards.state(schoolId)) !== "READY") throw new AppError(409, "CARDS_NOT_READY", "Finish the Stripe steps first");
     await this.db.inSchool(schoolId, async (tx) => {
+      if (on) await requireFeature(tx, schoolId, "CARD_PAYMENTS");
       await tx.setting.upsert({ where: { schoolId_scope_name: { schoolId, scope: "SCHOOL", name: CARDS_ON } }, create: { schoolId, scope: "SCHOOL", name: CARDS_ON, value: on }, update: { value: on } });
       await writeAudit(tx, { schoolId, actor: actor(who), action: "cards.switched", recordType: "school", recordId: schoolId, after: { on } });
     });

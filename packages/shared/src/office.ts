@@ -7,6 +7,8 @@ const DateOnly = z.iso.date(), Clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\
 export const Dashboard = z.object({
   today: z.array(z.object({ id: z.uuid(), startsAt: z.string(), timeZone: z.string(), student: z.string(), instructor: z.string(), status: z.string() })),
   month: z.object({ newStudents: z.number(), revenueCents: z.number(), completed: z.number(), cancelled: z.number(), noShows: z.number() }),
+  /** The last 8 weeks, oldest first. `from` is a Monday. */
+  weeks: z.array(z.object({ from: z.string(), lessons: z.number() })),
 });
 
 const days = (q: { from: string; to: string }) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000;
